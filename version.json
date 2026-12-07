@@ -1,6 +1,6 @@
 {
   "version": "8.2",
-  "url": "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/tmtools-8.2.lua",
+  "url": "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/tmtools.lua",
   "changelog": [
     "ДОБАВЛЕНИЕ ОБЪЕКТОВ В ГРУППУ ВЫДЕЛЕНИЕМ МЫШИ (/gbox)",
     "Выделяете объекты рамкой, которые хотите добавить в группу, и жмёте «Добавить» (ПКМ — снять выделение с объекта).",
