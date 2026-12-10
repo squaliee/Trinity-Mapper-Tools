@@ -3,7 +3,7 @@
 --  AUTHOR BBBBBB-Bohdan Nominov | t.me/sigmasay
 -- ============================================================
 
-SCRIPT_VERSION      = "8.2"
+SCRIPT_VERSION      = "8.3"
 UPDATE_VERSION_URL  = "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/version.json"
 UPDATE_FALLBACK_URL = "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/tmtools-8.0.lua"
 
@@ -176,24 +176,26 @@ local function InspectCam_Process(cam)
         local speed = camHackSpeed
         if isKeyDown(0xA0) or isKeyDown(0xA1) then speed = speed * 3 end -- Shift = ускорение
 
-        if isKeyDown(0x57) then -- W
-            camHackX = camHackX - speed * math.cos(camHackYaw)
-            camHackY = camHackY - speed * math.sin(camHackYaw)
+        if (not worldEditorActive) or isKeyDown(0x02) then
+            if isKeyDown(0x57) then -- W
+                camHackX = camHackX - speed * math.cos(camHackYaw)
+                camHackY = camHackY - speed * math.sin(camHackYaw)
+            end
+            if isKeyDown(0x53) then -- S
+                camHackX = camHackX + speed * math.cos(camHackYaw)
+                camHackY = camHackY + speed * math.sin(camHackYaw)
+            end
+            if isKeyDown(0x41) then -- A
+                camHackX = camHackX + speed * math.cos(camHackYaw - math.pi/2)
+                camHackY = camHackY + speed * math.sin(camHackYaw - math.pi/2)
+            end
+            if isKeyDown(0x44) then -- D
+                camHackX = camHackX + speed * math.cos(camHackYaw + math.pi/2)
+                camHackY = camHackY + speed * math.sin(camHackYaw + math.pi/2)
+            end
+            if isKeyDown(0x49) or isKeyDown(0x20) then camHackZ = camHackZ + speed end -- I / Space = вверх
+            if isKeyDown(0x4B) or isKeyDown(0x11) then camHackZ = camHackZ - speed end -- K / Ctrl = вниз
         end
-        if isKeyDown(0x53) then -- S
-            camHackX = camHackX + speed * math.cos(camHackYaw)
-            camHackY = camHackY + speed * math.sin(camHackYaw)
-        end
-        if isKeyDown(0x41) then -- A
-            camHackX = camHackX + speed * math.cos(camHackYaw - math.pi/2)
-            camHackY = camHackY + speed * math.sin(camHackYaw - math.pi/2)
-        end
-        if isKeyDown(0x44) then -- D
-            camHackX = camHackX + speed * math.cos(camHackYaw + math.pi/2)
-            camHackY = camHackY + speed * math.sin(camHackYaw + math.pi/2)
-        end
-        if isKeyDown(0x49) or isKeyDown(0x20) then camHackZ = camHackZ + speed end -- I / Space = вверх
-        if isKeyDown(0x4B) or isKeyDown(0x11) then camHackZ = camHackZ - speed end -- K / Ctrl = вниз
 
         cam.vecSource.x = camHackX
         cam.vecSource.y = camHackY
@@ -589,6 +591,7 @@ sampev.onServerMessage = function(color, msg)
         end
     elseif (lowClean:find("создан", 1, true) or lowClean:find("клонирован", 1, true)) and (lowClean:find("объект", 1, true) or lowClean:find("элемент", 1, true)) then
         local crObjId = clean:match("#(%d+)")
+        if crObjId then lastCreatedServerObjId = crObjId end
         local isCloneMsg = lowClean:find("клонирован", 1, true) ~= nil
         local mId = lastPendingModelId
         if not mId and crObjId then
@@ -5625,7 +5628,24 @@ local function buildCatCounts()
         sampCatCounts[i] = count
     end
 
-    if catGameMode == 2 then
+    mapperCatCounts = mapperCatCounts or {}
+    local mTotal = 0
+    for i, cat in ipairs(mapperCategories or {}) do
+        local count = 0
+        if cat.id_map then
+            for _, o in ipairs(allObjects) do
+                local n = tonumber(o.id)
+                if n and cat.id_map[n] then count = count + 1 end
+            end
+        end
+        mapperCatCounts[i] = count
+        mTotal = mTotal + count
+    end
+    mapperCatCounts[0] = mTotal
+
+    if catGameMode == 4 then
+        catCounts = mapperCatCounts
+    elseif catGameMode == 2 then
         catCounts = sampCatCounts
     else
         catCounts = gtaCatCounts
@@ -8382,6 +8402,53 @@ local function loadCategoryFile(filePath, orderList)
     return cats, allIds
 end
 
+WALL_PRIORITY_IDS = {
+    [19426] = true, -- Узкие стены (без засветов)
+    [19353] = true, -- Средние стены (без засветов)
+    [19445] = true, -- Широкие стены (без засветов)
+    [19383] = true, -- Дверные проёмы (без засветов)
+    [19399] = true, -- Оконные проёмы (без засветов)
+}
+activeSubCatFilter = nil
+activeParentCatIdx = nil
+
+local function buildWallsCategory()
+    local subDefs = {
+        { key = "walls_narrow",  name = "Узкие стены",     ids = {19426,19427,19428,19429,19430,19431,19432,19433,19434,19435,19436,19437,19438,19439,19440,19441,19442,19443,19444} },
+        { key = "walls_medium",  name = "Средние стены",   ids = {19353,19354,19355,19356,19357,19358,19359,19360,19361,19362,19363,19364,19365,19366,19367,19368,19369,19370,19371,19372,19373} },
+        { key = "walls_wide",    name = "Широкие стены",   ids = {19445,19446,19447,19448,19449,19450,19451,19452,19453,19454,19455,19456,19457,19458,19459,19460,19461,19462,19463} },
+        { key = "walls_doors",   name = "Дверные проёмы",  ids = {19383,19384,19385,19386,19387,19388,19389,19390,19391,19392,19393,19394,19395,19396,19397,19398} },
+        { key = "walls_windows", name = "Оконные проёмы",  ids = {19399,19400,19401,19402,19403,19404,19405,19406,19407,19408,19409,19410,19411,19412,19413,19414,19415,19416,19417} },
+        { key = "walls_huge",    name = "Огромные стены",  ids = {19375,19376,19377,19378,19379,19380,19381} },
+        { key = "walls_unusual", name = "Необычные стены", ids = {19464,19465} },
+    }
+    local allMap = {}
+    local subs = {}
+    for _, sd in ipairs(subDefs) do
+        local sm = {}
+        for _, idn in ipairs(sd.ids) do
+            sm[idn] = true
+            allMap[idn] = true
+        end
+        table.insert(subs, {
+            key    = sd.key,
+            name   = sd.name,
+            img    = "cat_box.png",
+            id_map = sm,
+            count  = #sd.ids,
+            keys   = {}
+        })
+    end
+    return {
+        key           = "walls",
+        name          = "Стены",
+        img           = "cat_furniture.png",
+        id_map        = allMap,
+        subcategories = subs,
+        keys          = {}
+    }
+end
+
 function loadIdebaseCategories()
     loadInteriors()
     local gtaCats, gtaIds = loadCategoryFile(IDEBASE_PATH, idebaseCategoryOrder)
@@ -8396,11 +8463,19 @@ function loadIdebaseCategories()
         sampAllIds = sIds or {}
     end
 
+    -- Раздел «Мапперские объекты» (кураторские категории мапперов)
+    mapperCategories = {
+        buildWallsCategory()
+    }
+
     if #allObjects > 0 then
         buildCatCounts()
     end
 
-    if catGameMode == 2 and #sampCategories > 0 then
+    if catGameMode == 4 and #mapperCategories > 0 then
+        objCategories = mapperCategories
+        catCounts = mapperCatCounts
+    elseif catGameMode == 2 and #sampCategories > 0 then
         objCategories = sampCategories
         catCounts = sampCatCounts
     elseif #gtaSaCategories > 0 then
@@ -9124,6 +9199,9 @@ local function applyFilter()
             if not (numId and activeInterior.model_map and activeInterior.model_map[numId]) then
                 matchCat = false
             end
+        elseif activeSubCatFilter and activeSubCatFilter.id_map then
+            local numId = tonumber(o.id)
+            matchCat = (numId ~= nil and activeSubCatFilter.id_map[numId] == true)
         elseif activeCatFilter > 0 then
             local cat = objCategories[activeCatFilter]
             matchCat = false
@@ -9185,8 +9263,8 @@ local function applyFilter()
     currentPage  = 1
 end
 
-local MAX_TEX_PER_FRAME  = 6
-local MAX_CACHED_TEXTURES = 1500
+local MAX_TEX_PER_FRAME  = 4
+local MAX_CACHED_TEXTURES = 2500
 local texLoadedThisFrame = 0
 texLastUsed = texLastUsed or {}
 
@@ -9220,7 +9298,8 @@ local function loadTexInternal(id, isPreload)
         texLoadTimes[id] = isPreload and (now - 0.25) or now
         return t
     end
-    texLoadedThisFrame = texLoadedThisFrame - 1
+    -- Помечаем как failed и НЕ откатываем texLoadedThisFrame, чтобы не вешать FPS бесконечными попытками каждый кадр
+    texFailed[id] = true
     return nil
 end
 
@@ -9850,32 +9929,237 @@ local s = imgui.GetStyle()
     applyTheme(currentTheme)
 end)
 
+objControlSubMode = objControlSubMode or "objects"
+objListSelectedIdx = objListSelectedIdx or 1
+
 function renderTabObjControl()
     imgui.Indent(10)
-    imgui.Spacing()
-    imgui.TextColored(imgui.GetStyle().Colors[imgui.Col.ButtonActive], fa.ICON_LIST .. u8"  УПРАВЛЕНИЕ ОБЪЕКТАМИ КАРТЫ (/OBJLIST)")
-    imgui.Spacing()
+    local W = imgui.GetContentRegionAvail().x
+    local ac = accentColor()
+    local acU32 = imgui.GetColorU32Vec4(imgui.ImVec4(ac.x, ac.y, ac.z, 1.0))
+    local tTheme = THEMES and THEMES[currentTheme]
+    local cardBg = (tTheme and tTheme.ChildBg) or (tTheme and tTheme.FrameBg) or imgui.ImVec4(0.11, 0.11, 0.11, 0.95)
+    local btnBase = (tTheme and tTheme.Button) or imgui.ImVec4(0.18, 0.18, 0.18, 1.0)
+    local uiBtnCol = imgui.ImVec4(math.min(1.0, btnBase.x + 0.07), math.min(1.0, btnBase.y + 0.07), math.min(1.0, btnBase.z + 0.07), 1.0)
 
-    -- Быстрая панель инструментов Stage 1 (Линейка, Приземление, Сетка)
-    if imgui.Button(fa.ICON_CUBE .. u8"  3D Линейка (/truler)##toc_ruler", imgui.ImVec2(170, 26)) then
-        cmd_ruler()
+    imgui.Spacing()
+    imgui.AlignTextToFramePadding()
+    imgui.TextColored(ac, fa.ICON_EYE .. u8"  СКАНЕР И ОБЪЕКТЫ КАРТЫ")
+
+    imgui.SameLine(math.max(240, W - 332))
+    local isObjMode = (objControlSubMode ~= "scanner")
+    if isObjMode then imgui.PushStyleColor(imgui.Col.Button, accentColorA(0.85)) else imgui.PushStyleColor(imgui.Col.Button, uiBtnCol) end
+    if imgui.Button(fa.ICON_LIST .. u8" Объекты рядом##oc_sub_obj", imgui.ImVec2(155, 26)) then
+        objControlSubMode = "objects"
+        refreshObjListFromLabels()
+    end
+    imgui.PopStyleColor()
+
+    imgui.SameLine(0, 6)
+    if not isObjMode then imgui.PushStyleColor(imgui.Col.Button, accentColorA(0.85)) else imgui.PushStyleColor(imgui.Col.Button, uiBtnCol) end
+    if imgui.Button(fa.ICON_CROSSHAIRS .. u8" Сканер и 3D-оси##oc_sub_sc", imgui.ImVec2(165, 26)) then
+        objControlSubMode = "scanner"
+    end
+    imgui.PopStyleColor()
+
+    imgui.Spacing(); imgui.Separator(); imgui.Spacing()
+
+    if objControlSubMode == "scanner" then
+        imgui.Unindent(10)
+        renderTabObjAssistant()
+        return
     end
 
-    imgui.SameLine(0, 8)
-    if imgui.Button(fa.ICON_OBJECT_GROUP .. u8"  Генератор рядов (/array)##toc_array", imgui.ImVec2(190, 26)) then
-        cmd_array()
-    end
-    imgui.SameLine(0, 8)
-    if imgui.Button(fa.ICON_REFRESH .. u8"  Заменить модель##toc_swap", imgui.ImVec2(155, 26)) then
-        local defId = (objScanResult and objScanResult.id) or lastEditedObjId or ""
+    -- Компактная панель инструментов
+    if imgui.Button(fa.ICON_CUBE .. u8" 3D Линейка##toc_ruler", imgui.ImVec2(120, 26)) then cmd_ruler() end
+    imgui.SameLine(0, 6)
+    if imgui.Button(fa.ICON_OBJECT_GROUP .. u8" Ряды (/array)##toc_array", imgui.ImVec2(125, 26)) then cmd_array() end
+    imgui.SameLine(0, 6)
+    if imgui.Button(fa.ICON_REFRESH .. u8" Заменить модель##toc_swap", imgui.ImVec2(142, 26)) then
+        local selIt = objListItems and objListItems[objListSelectedIdx]
+        local defId = (selIt and selIt.id) or (objScanResult and objScanResult.id) or lastEditedObjId or ""
         imgui.StrCopy(swapTargetObjBuf, tostring(defId))
         imgui.StrCopy(swapNewModelBuf, "")
         swapModelModalOpen[0] = true
     end
+    imgui.SameLine(0, 6)
+    if imgui.Button(fa.ICON_REFRESH .. u8" Обновить##objlistref_tab", imgui.ImVec2(105, 26)) then
+        refreshObjListFromLabels()
+    end
+    imgui.SameLine(0, 10)
+    if imgui.Checkbox(u8"Только на экране##objlistonscr_tab", objListOnlyOnScreen) then
+        refreshObjListFromLabels()
+    end
 
+    imgui.Spacing()
 
-    imgui.Spacing(); imgui.Separator(); imgui.Spacing()
-    renderObjListContent(true)
+    -- ДВУХКОЛОНОЧНЫЙ МАКЕТ (Вариант 1): Слева список объектов, справа инспектор и действия
+    local availW = imgui.GetContentRegionAvail().x
+    local leftW = math.max(250, math.floor(availW * 0.45))
+
+    imgui.PushStyleVarFloat(imgui.StyleVar.ChildRounding, 6.0)
+    imgui.PushStyleVarVec2(imgui.StyleVar.WindowPadding, imgui.ImVec2(8, 8))
+    imgui.PushStyleColor(imgui.Col.ChildBg, imgui.ImVec4(cardBg.x * 0.80, cardBg.y * 0.80, cardBg.z * 0.80, 0.92))
+    imgui.PushStyleColor(imgui.Col.Border, imgui.ImVec4(ac.x, ac.y, ac.z, 0.22))
+    imgui.BeginChild("##obj_list_left", imgui.ImVec2(leftW, 0), true)
+    imgui.PopStyleColor(2)
+    imgui.PopStyleVar(2)
+
+        imgui.SetNextItemWidth(imgui.GetContentRegionAvail().x - 75)
+        imgui.InputTextWithHint("##objlistsearch_tab", u8"Поиск по IDX (#), ID или названию...", objListSearchBuf, 128)
+        imgui.SameLine(0, 8)
+        imgui.AlignTextToFramePadding()
+        imgui.TextDisabled(u8("Всего: " .. tostring(#objListItems)))
+        imgui.Spacing()
+
+        imgui.BeginChild("##obj_list_scroll", imgui.ImVec2(0, 0), false)
+            if #objListItems == 0 then
+                imgui.Spacing()
+                imgui.TextColored(imgui.ImVec4(1.0, 0.78, 0.25, 1.0), u8"Лейблы объектов не обнаружены.")
+                imgui.TextDisabled(u8"Введите /map [ID карты], чтобы увидеть объекты.")
+            else
+                local q = cyrLower(ffi.string(objListSearchBuf))
+                local dlL = imgui.GetWindowDrawList()
+                local rowW = imgui.GetContentRegionAvail().x - 4
+                local rowH = 54
+                local shownCnt = 0
+
+                for idx, item in ipairs(objListItems) do
+                    local match = (q == "")
+                        or tostring(item.id):find(q, 1, true)
+                        or ("#" .. tostring(item.id)):find(q, 1, true)
+                        or tostring(item.modelId):find(q, 1, true)
+                        or (item.modelName or ""):lower():find(q, 1, true)
+                    if match then
+                        shownCnt = shownCnt + 1
+                        local isSel = (objListSelectedIdx == idx)
+                        local rp = imgui.GetCursorScreenPos()
+                        local clicked = imgui.InvisibleButton("##obj_row_btn_" .. idx, imgui.ImVec2(rowW, rowH))
+                        local hov = imgui.IsItemHovered()
+                        if clicked then objListSelectedIdx = idx end
+
+                        local bgC = isSel and imgui.GetColorU32Vec4(imgui.ImVec4(ac.x, ac.y, ac.z, 0.22))
+                            or (hov and 0x20FFFFFF or imgui.GetColorU32Vec4(imgui.ImVec4(cardBg.x, cardBg.y, cardBg.z, 0.72)))
+                        local bdC = isSel and acU32 or (hov and imgui.GetColorU32Vec4(imgui.ImVec4(ac.x, ac.y, ac.z, 0.45)) or 0x16FFFFFF)
+                        dlL:AddRectFilled(rp, imgui.ImVec2(rp.x + rowW, rp.y + rowH), bgC, 6.0)
+                        dlL:AddRect(rp, imgui.ImVec2(rp.x + rowW, rp.y + rowH), bdC, 6.0)
+                        if isSel then
+                            dlL:AddRectFilled(imgui.ImVec2(rp.x + 1, rp.y + 6), imgui.ImVec2(rp.x + 4, rp.y + rowH - 6), acU32, 2.0)
+                        end
+
+                        local tex = getTex(item.modelId)
+                        local ix, iy, iw, ih = rp.x + 8, rp.y + 7, 48, 40
+                        if tex then
+                            dlL:AddImage(tex, imgui.ImVec2(ix, iy), imgui.ImVec2(ix + iw, iy + ih))
+                        else
+                            dlL:AddRectFilled(imgui.ImVec2(ix, iy), imgui.ImVec2(ix + iw, iy + ih), 0x22FFFFFF, 4.0)
+                        end
+
+                        local tx = ix + iw + 10
+                        dlL:PushClipRect(imgui.ImVec2(tx, rp.y), imgui.ImVec2(rp.x + rowW - 8, rp.y + rowH), true)
+                        dlL:AddText(imgui.ImVec2(tx, rp.y + 8), isSel and acU32 or 0xFFFFFFFF, u8("#" .. tostring(item.id) .. "  |  Модель #" .. tostring(item.modelId)))
+                        dlL:AddText(imgui.ImVec2(tx, rp.y + 28), 0xAAFFFFFF, safeU8(tostring(item.modelName or "") .. "  •  " .. tostring(item.dist or "?") .. " м"))
+                        dlL:PopClipRect()
+                    end
+                end
+                if shownCnt == 0 then
+                    imgui.TextDisabled(u8"По запросу ничего не найдено.")
+                end
+            end
+        imgui.EndChild()
+    imgui.EndChild()
+
+    imgui.SameLine(0, 10)
+
+    -- ПРАВАЯ КОЛОНКА: ИНСПЕКТОР ВЫБРАННОГО ОБЪЕКТА И ДЕЙСТВИЯ
+    imgui.PushStyleVarFloat(imgui.StyleVar.ChildRounding, 6.0)
+    imgui.PushStyleVarVec2(imgui.StyleVar.WindowPadding, imgui.ImVec2(14, 12))
+    imgui.PushStyleColor(imgui.Col.ChildBg, imgui.ImVec4(cardBg.x * 0.80, cardBg.y * 0.80, cardBg.z * 0.80, 0.92))
+    imgui.PushStyleColor(imgui.Col.Border, imgui.ImVec4(ac.x, ac.y, ac.z, 0.22))
+    imgui.BeginChild("##obj_insp_right", imgui.ImVec2(0, 0), true)
+    imgui.PopStyleColor(2)
+    imgui.PopStyleVar(2)
+
+        if #objListItems > 0 and (not objListSelectedIdx or objListSelectedIdx > #objListItems) then
+            objListSelectedIdx = 1
+        end
+        local sel = (objListItems and objListItems[objListSelectedIdx]) or nil
+
+        if not sel then
+            imgui.TextDisabled(u8"Выберите объект слева, чтобы увидеть характеристики и действия.")
+        else
+            local bigTex = getTex(sel.modelId)
+            local p = imgui.GetCursorScreenPos()
+            local dlR = imgui.GetWindowDrawList()
+            local pvW, pvH = 148, 112
+            dlR:AddRectFilled(p, imgui.ImVec2(p.x + pvW, p.y + pvH), 0xFF141820, 8.0)
+            dlR:AddRect(p, imgui.ImVec2(p.x + pvW, p.y + pvH), 0x33FFFFFF, 8.0)
+            if bigTex then
+                imgui.Image(bigTex, imgui.ImVec2(pvW, pvH))
+            else
+                imgui.Dummy(imgui.ImVec2(pvW, pvH))
+            end
+
+            imgui.SameLine(0, 14)
+            imgui.BeginGroup()
+                imgui.TextColored(ac, fa.ICON_CUBE .. u8("  Объект #" .. tostring(sel.id)))
+                imgui.Text(u8("Модель: #" .. tostring(sel.modelId) .. " (" .. tostring(sel.modelName or "") .. ")"))
+                imgui.TextDisabled(u8("Дистанция: " .. tostring(sel.dist or "?") .. " м"))
+                if sel.group then
+                    imgui.TextColored(imgui.ImVec4(0.75, 0.65, 1.0, 1.0), u8("Группа: #" .. tostring(sel.group)))
+                else
+                    imgui.TextDisabled(u8("Группа: не задана"))
+                end
+                if sel.x and sel.y and sel.z then
+                    imgui.TextDisabled(string.format("XYZ: %.2f, %.2f, %.2f", sel.x, sel.y, sel.z))
+                end
+            imgui.EndGroup()
+
+            imgui.Spacing(); imgui.Separator(); imgui.Spacing()
+            imgui.TextColored(imgui.ImVec4(0.65, 0.70, 0.78, 1.0), u8"ДЕЙСТВИЯ С ОБЪЕКТОМ")
+            imgui.Spacing()
+
+            local bw2 = math.floor((imgui.GetContentRegionAvail().x - 10) * 0.5)
+            imgui.PushStyleColor(imgui.Col.Button, imgui.ImVec4(ac.x * 0.80, ac.y * 0.80, ac.z * 0.80, 0.96))
+            if imgui.Button(fa.ICON_PENCIL .. u8" Редактировать (/ed)##oc_ed", imgui.ImVec2(bw2, 34)) then
+                sampSendChat("/ed " .. tostring(sel.id))
+                winOpen[0] = false
+                sampSetCursorMode(0)
+            end
+            imgui.PopStyleColor()
+            imgui.SameLine(0, 10)
+            imgui.PushStyleColor(imgui.Col.Button, uiBtnCol)
+            if imgui.Button(fa.ICON_CLONE .. u8" Клонировать (/clone)##oc_cl", imgui.ImVec2(bw2, 34)) then
+                sampSendChat("/clone " .. tostring(sel.id))
+            end
+
+            if imgui.Button(fa.ICON_CROSSHAIRS .. u8" Выбрать (/sel)##oc_sel", imgui.ImVec2(bw2, 32)) then
+                sampSendChat("/sel " .. tostring(sel.id))
+                showToastQuick("Объекты", "Выбран объект #" .. tostring(sel.id))
+            end
+            imgui.SameLine(0, 10)
+            if imgui.Button(fa.ICON_REFRESH .. u8" Заменить модель##oc_sw", imgui.ImVec2(bw2, 32)) then
+                imgui.StrCopy(swapTargetObjBuf, tostring(sel.id))
+                imgui.StrCopy(swapNewModelBuf, "")
+                swapModelModalOpen[0] = true
+            end
+
+            if imgui.Button(fa.ICON_FILES_O .. u8" Копировать IDX##oc_cp", imgui.ImVec2(bw2, 32)) then
+                setClipboardText(tostring(sel.id))
+                showToastQuick("Скопировано", "IDX #" .. tostring(sel.id))
+            end
+            imgui.PopStyleColor()
+            imgui.SameLine(0, 10)
+            imgui.PushStyleColor(imgui.Col.Button, imgui.ImVec4(0.58, 0.16, 0.16, 0.92))
+            if imgui.Button(fa.ICON_TRASH .. u8" Удалить (/del)##oc_del", imgui.ImVec2(bw2, 32)) then
+                sampSendChat("/del " .. tostring(sel.id))
+                table.remove(objListItems, objListSelectedIdx)
+                if objListSelectedIdx > #objListItems then objListSelectedIdx = math.max(1, #objListItems) end
+            end
+            imgui.PopStyleColor()
+        end
+    imgui.EndChild()
+
     imgui.Unindent(10)
 end
 
@@ -10110,6 +10394,79 @@ local function startCamHack()
     toast_text2 = "WASD — движение, мышь — обзор, " .. ffi.string(camHackHotkey_display) .. " — выход"
     toast_tex   = nil
     toast_timer = 150
+end
+
+worldEditorActive   = false
+weSubTab            = 1 -- 1: Все, 2: Избранное, 3: Недавние
+weSearchBuf         = imgui.new.char[64]('')
+weCatIdx            = 0
+weSnapSurface       = imgui.new.bool(true)
+weGhostModel        = nil
+weGhostHandle       = nil
+weGhostModelId      = nil
+weGhostRotZ         = 0.0
+weGhostOffsetZ      = 0.0
+weCreatedHistory    = {}
+weGhostPos          = nil
+weSpawning          = false
+weSelectedWorldObj  = nil
+weWorldCandidates   = {}
+weLastScan          = 0
+weEditingObj        = nil
+weTexMode           = false
+weTexSubMode        = 0 -- 0: меню, 1: каталог, 2: избранное
+weTexSlot           = imgui.new.int(0)
+weTexSearchBuf      = imgui.new.char[64]('')
+weTexCatIdx         = 0
+weTexPage           = 1
+
+function destroyWeGhost()
+    if weGhostHandle and doesObjectExist(weGhostHandle) then
+        pcall(deleteObject, weGhostHandle)
+    end
+    weGhostHandle = nil
+    weGhostModelId = nil
+end
+
+function cancelWorldEditorEdit()
+    if weEditingObj and weEditingObj.handle and doesObjectExist(weEditingObj.handle) then
+        pcall(setObjectCollision, weEditingObj.handle, true)
+        pcall(setObjectCoordinates, weEditingObj.handle, weEditingObj.origX, weEditingObj.origY, weEditingObj.origZ)
+        pcall(setObjectRotation, weEditingObj.handle, weEditingObj.origRx or 0.0, weEditingObj.origRy or 0.0, weEditingObj.origRz or 0.0)
+    end
+    weEditingObj = nil
+end
+
+function stopWorldEditor()
+    cancelWorldEditorEdit()
+    worldEditorActive = false
+    weGhostModel = nil
+    weSelectedWorldObj = nil
+    weTexMode = false
+    weTexSubMode = 0
+    destroyWeGhost()
+    if camHackActive then
+        stopCamHack()
+    else
+        pcall(freezeCharPosition, PLAYER_PED, false)
+        lockPlayerControl(false)
+        sampSetCursorMode(0, false)
+    end
+    showToastQuick("Редактор мира", "Режим выключен")
+end
+
+function startWorldEditor()
+    if worldEditorActive then
+        stopWorldEditor()
+        return
+    end
+    startCamHack()
+    worldEditorActive = true
+    weGhostModel = nil
+    weSelectedWorldObj = nil
+    weEditingObj = nil
+    weLastScan = 0
+    showToastQuick("Живой редактор мира", "ПКМ + WASD — полёт | Клик слева — выбрать модель")
 end
 
 -- ============================================================
@@ -13479,10 +13836,6 @@ local quickObjFrame = imgui.OnFrame(
         imgui.SetNextWindowPos(imgui.ImVec2(quickObjPosX, quickObjPosY), imgui.Cond.Always)
         imgui.SetNextWindowSize(imgui.ImVec2(panelW, panelH), imgui.Cond.Always)
         imgui.Begin(u8"##quickobj", nil, imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoResize + imgui.WindowFlags.NoScrollbar + imgui.WindowFlags.NoMove)
-            if not quickObjPositioning and imgui.IsWindowHovered(imgui.HoveredFlags.AllowWhenBlockedByActiveItem) and imgui.IsMouseClicked(1) then
-                quickObjPositioning = true
-                positioningStartTime = os.clock()
-            end
             imgui.TextColored(imgui.GetStyle().Colors[imgui.Col.ButtonActive], fa.ICON_WRENCH .. u8" \xce\xe1\xfa\xe5\xea\xf2:")
             imgui.SameLine()
             if quickObjEditingId then
@@ -14063,10 +14416,6 @@ local quickGrpFrame = imgui.OnFrame(
         imgui.SetNextWindowPos(imgui.ImVec2(quickGrpPosX, quickGrpPosY), imgui.Cond.Always)
         imgui.SetNextWindowSize(imgui.ImVec2(panelW, panelH), imgui.Cond.Always)
         imgui.Begin(u8"##quickgrp", nil, imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoResize + imgui.WindowFlags.NoScrollbar + imgui.WindowFlags.NoMove)
-            if not quickGrpPositioning and imgui.IsWindowHovered(imgui.HoveredFlags.AllowWhenBlockedByActiveItem) and imgui.IsMouseClicked(1) then
-                quickGrpPositioning = true
-                positioningStartTime = os.clock()
-            end
             imgui.TextColored(imgui.GetStyle().Colors[imgui.Col.ButtonActive], fa.ICON_OBJECT_GROUP .. u8" \xc3\xf0\xf3\xef\xef\xe0:")
             imgui.SameLine()
             if quickGrpEditingId then
@@ -14176,10 +14525,6 @@ local quickTexFrame = imgui.OnFrame(
         imgui.SetNextWindowPos(imgui.ImVec2(quickTexPosX, quickTexPosY), imgui.Cond.Always)
         imgui.SetNextWindowSize(imgui.ImVec2(180, 220), imgui.Cond.Always)
         imgui.Begin(u8"##quicktex", nil, imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoResize + imgui.WindowFlags.NoScrollbar + imgui.WindowFlags.NoMove)
-            if not quickTexPositioning and imgui.IsWindowHovered(imgui.HoveredFlags.AllowWhenBlockedByActiveItem) and imgui.IsMouseClicked(1) then
-                quickTexPositioning = true
-                positioningStartTime = os.clock()
-            end
             local texId = ffi.string(mtSearchBuf)
             imgui.TextColored(imgui.GetStyle().Colors[imgui.Col.ButtonActive], u8"\xd2\xe5\xea\xf1\xf2\xf3\xf0\xe0:")
             imgui.SameLine()
@@ -15665,6 +16010,8 @@ local function renderTabCategories()
             objCategories = gtaSaCategories
             catCounts = gtaCatCounts
             activeCatFilter = 0
+            activeSubCatFilter = nil
+            activeParentCatIdx = nil
             activeInterior = nil
             applyFilter()
         end
@@ -15692,13 +16039,15 @@ local function renderTabCategories()
             objCategories = sampCategories
             catCounts = sampCatCounts
             activeCatFilter = 0
+            activeSubCatFilter = nil
+            activeParentCatIdx = nil
             activeInterior = nil
             applyFilter()
         end
     end
     imgui.PopStyleColor(4)
 
-    -- ===== Широкая кнопка "Интерьеры" =====
+    -- ===== Две кнопки: "Интерьеры GTA:SA" (слева) и "Мапперские объекты" (справа) =====
     imgui.Spacing()
     local isInteriors = (catGameMode == 3)
     if isInteriors then
@@ -15714,7 +16063,7 @@ local function renderTabCategories()
     end
 
     local intTotalCount = #interiorsList
-    if imgui.Button(fa.ICON_BUILDING .. u8"  ИНТЕРЬЕРЫ GTA:SA (" .. tostring(intTotalCount) .. u8" интерьеров)##modeInteriors", imgui.ImVec2(-1, 38)) then
+    if imgui.Button(fa.ICON_BUILDING .. u8"  ИНТЕРЬЕРЫ GTA:SA (" .. tostring(intTotalCount) .. u8")##modeInteriors", imgui.ImVec2(btnW, 38)) then
         if catGameMode ~= 3 then
             catGameMode = 3
         else
@@ -15722,6 +16071,38 @@ local function renderTabCategories()
             objCategories = gtaSaCategories
             catCounts = gtaCatCounts
             activeCatFilter = 0
+            activeSubCatFilter = nil
+            activeParentCatIdx = nil
+            activeInterior = nil
+            applyFilter()
+        end
+    end
+    imgui.PopStyleColor(4)
+
+    imgui.SameLine(0, 10)
+
+    local isMapper = (catGameMode == 4)
+    if isMapper then
+        imgui.PushStyleColor(imgui.Col.Button, accentColorA(0.40))
+        imgui.PushStyleColor(imgui.Col.ButtonHovered, accentColorA(0.55))
+        imgui.PushStyleColor(imgui.Col.ButtonActive, accentColorA(0.70))
+        imgui.PushStyleColor(imgui.Col.Text, imgui.ImVec4(1, 1, 1, 1))
+    else
+        imgui.PushStyleColor(imgui.Col.Button, imgui.ImVec4(0.16, 0.16, 0.16, 0.8))
+        imgui.PushStyleColor(imgui.Col.ButtonHovered, imgui.ImVec4(0.24, 0.24, 0.24, 1.0))
+        imgui.PushStyleColor(imgui.Col.ButtonActive, imgui.ImVec4(0.30, 0.30, 0.30, 1.0))
+        imgui.PushStyleColor(imgui.Col.Text, imgui.ImVec4(0.85, 0.85, 0.85, 1.0))
+    end
+
+    local mapObjCatCnt = #(mapperCategories or {})
+    if imgui.Button(fa.ICON_WRENCH .. u8"  МАППЕРСКИЕ ОБЪЕКТЫ (" .. tostring(mapObjCatCnt) .. u8")##modeMapper", imgui.ImVec2(btnW, 38)) then
+        if catGameMode ~= 4 then
+            catGameMode = 4
+            objCategories = mapperCategories or {}
+            catCounts = mapperCatCounts or {}
+            activeCatFilter = 0
+            activeSubCatFilter = nil
+            activeParentCatIdx = nil
             activeInterior = nil
             applyFilter()
         end
@@ -15814,6 +16195,70 @@ local function renderTabCategories()
     local cellW   = (avail - (cols - 1) * PAD) / cols -- растягиваем плитки, чтобы ряд занимал всю ширину без остатка
     local col     = 0
 
+    -- Если открыта родительская категория с подкатегориями (например, «Стены»)
+    local parentCat = activeParentCatIdx and objCategories[activeParentCatIdx]
+    if parentCat and parentCat.subcategories then
+        if imgui.Button(fa.ICON_ARROW_LEFT .. u8"  Назад к категориям##subcat_back", imgui.ImVec2(180, 28)) then
+            activeParentCatIdx = nil
+        end
+        imgui.SameLine(0, 12)
+        imgui.AlignTextToFramePadding()
+        imgui.TextColored(accentColor(), fa.ICON_TAGS .. u8("  " .. (parentCat.name or "") .. " — Подкатегории"))
+        imgui.SameLine(imgui.GetContentRegionAvail().x - 175)
+        if imgui.Button(fa.ICON_TH_LARGE .. u8" Показать все (" .. tostring(catCounts[activeParentCatIdx] or 0) .. ")##subcat_all", imgui.ImVec2(175, 28)) then
+            activeCatFilter = activeParentCatIdx
+            activeSubCatFilter = nil
+            activeInterior = nil
+            imgui.StrCopy(searchBuf, '')
+            applyFilter()
+            SwitchTab(0)
+        end
+        imgui.Spacing(); imgui.Separator(); imgui.Spacing()
+
+        local PAD = 10
+        local avail = imgui.GetContentRegionAvail().x
+        local minCell = 175
+        local cols = math.max(2, math.floor((avail + PAD) / (minCell + PAD)))
+        local cellW = (avail - (cols - 1) * PAD) / cols
+        local col = 0
+
+        for si, sub in ipairs(parentCat.subcategories) do
+            if catQuery == "" or cyrLower(sub.name or ""):find(catQuery, 1, true) then
+                if col >= cols then col = 0; imgui.Spacing() end
+                if col > 0 then imgui.SameLine(0, PAD) end
+
+                local w, h = cellW, 118
+                imgui.BeginGroup()
+                    local p = imgui.GetCursorScreenPos()
+                    dl:AddRectFilled(p, imgui.ImVec2(p.x + w, p.y + h), 0xFF000000 + cardBgHex(), 10)
+                    imgui.InvisibleButton("##subcatcard_" .. si, imgui.ImVec2(w, h))
+                    if imgui.IsItemClicked(0) then
+                        activeCatFilter = activeParentCatIdx
+                        activeSubCatFilter = sub
+                        activeInterior = nil
+                        imgui.StrCopy(searchBuf, '')
+                        applyFilter()
+                        SwitchTab(0)
+                    end
+                    local hov = imgui.IsItemHovered()
+                    if hov then
+                        dl:AddRectFilled(p, imgui.ImVec2(p.x + w, p.y + h), 0x15FFFFFF, 10)
+                        dl:AddRect(p, imgui.ImVec2(p.x + w, p.y + h), 0xAA000000 + accentColorHex(), 10)
+                    else
+                        dl:AddRect(p, imgui.ImVec2(p.x + w, p.y + h), 0x33FFFFFF, 10)
+                    end
+                    dl:AddText(imgui.ImVec2(p.x + 12, p.y + 16), 0xFF000000 + accentColorHex(), fa.ICON_FOLDER_OPEN)
+                    dl:PushClipRect(imgui.ImVec2(p.x + 12, p.y), imgui.ImVec2(p.x + w - 12, p.y + h), true)
+                    dl:AddText(imgui.ImVec2(p.x + 12, p.y + 42), 0xFFFFFFFF, safeU8(sub.name or ""))
+                    dl:AddText(imgui.ImVec2(p.x + 12, p.y + 72), 0xFF000000 + accentColorHex(), tostring(sub.count or 0) .. u8" объектов ->")
+                    dl:PopClipRect()
+                imgui.EndGroup()
+                col = col + 1
+            end
+        end
+        return
+    end
+
     for i, cat in ipairs(objCategories) do
         if catQuery == "" or cyrLower(cat.name or ""):find(catQuery, 1, true) then
             if col >= cols then
@@ -15834,7 +16279,7 @@ local function renderTabCategories()
                 dl:AddRectFilled(imgui.ImVec2(p.x, p.y), imgui.ImVec2(p.x + w, p.y + h),
                     0xFF000000 + cardBgHex(), 10)
 
-                local tex = getCatImg(cat.img or "")
+                local tex = (cat.key == "walls") and (getTex("19353") or getCatImg("cat_buildings.png")) or getCatImg(cat.img or "")
                 if tex then
                     imgui.SetCursorScreenPos(imgui.ImVec2(p.x, p.y))
                     imgui.Image(tex, imgui.ImVec2(w, imgH))
@@ -15843,10 +16288,16 @@ local function renderTabCategories()
                 imgui.SetCursorScreenPos(p)
                 imgui.InvisibleButton("##catcard" .. i, imgui.ImVec2(w, h))
                 if imgui.IsItemClicked(0) then
-                    activeCatFilter = i
-                    imgui.StrCopy(searchBuf, '')
-                    applyFilter()
-                    SwitchTab(0)
+                    if cat.subcategories and #cat.subcategories > 0 then
+                        activeParentCatIdx = i
+                    else
+                        activeCatFilter = i
+                        activeSubCatFilter = nil
+                        activeInterior = nil
+                        imgui.StrCopy(searchBuf, '')
+                        applyFilter()
+                        SwitchTab(0)
+                    end
                 end
                 local hovered = imgui.IsItemHovered()
 
@@ -15861,7 +16312,7 @@ local function renderTabCategories()
                 end
 
                 dl:PushClipRect(imgui.ImVec2(p.x + 8, p.y), imgui.ImVec2(p.x + w - 8, p.y + h), true)
-                dl:AddText(imgui.ImVec2(p.x + 10, p.y + h - 44), 0xFFFFFFFF, cat.name)
+                dl:AddText(imgui.ImVec2(p.x + 10, p.y + h - 44), 0xFFFFFFFF, safeU8(cat.name or ""))
                 dl:AddText(imgui.ImVec2(p.x + 10, p.y + h - 22), 0xB0FFFFFF, count .. u8" объектов")
                 dl:PopClipRect()
             imgui.EndGroup()
@@ -16001,13 +16452,18 @@ imgui.PopItemWidth()
             imgui.TextColored(accentColorA(1.0), fa.ICON_BUILDING .. "  " .. u8"Интерьер: " .. activeInterior.name .. " (" .. tostring(#(activeInterior.models or {})) .. u8" моделей)")
         else
             local catName = (activeCatFilter > 0 and objCategories[activeCatFilter] and objCategories[activeCatFilter].name) or u8"Все объекты"
-            local modeName = (catGameMode == 2) and u8"SA-MP" or u8"GTA:SA"
-            imgui.TextColored(accentColorA(1.0), fa.ICON_TAG .. "  " .. u8"Категория: " .. catName .. " (" .. modeName .. ")")
+            if activeSubCatFilter and activeSubCatFilter.name then
+                catName = catName .. " -> " .. safeU8(activeSubCatFilter.name)
+            end
+            local modeName = (catGameMode == 4) and u8"Мапперские" or ((catGameMode == 2) and u8"SA-MP" or u8"GTA:SA")
+            imgui.TextColored(accentColorA(1.0), fa.ICON_TAG .. "  " .. u8"Категория: " .. safeU8(catName) .. " (" .. modeName .. ")")
         end
         imgui.SameLine()
         if imgui.SmallButton(fa.ICON_TIMES .. u8" Сбросить фильтр##clearCatFilter") then
             activeInterior = nil
             activeCatFilter = 0
+            activeSubCatFilter = nil
+            activeParentCatIdx = nil
             catGameMode = 1
             objCategories = gtaSaCategories
             catCounts = gtaCatCounts
@@ -16018,16 +16474,16 @@ imgui.PopItemWidth()
     imgui.Separator()
     imgui.Spacing()
 
-    imgui.BeginChild(u8"##gr", imgui.ImVec2(0, 0), false)
+    imgui.BeginChild(u8"##gr", imgui.ImVec2(0, 0), false, imgui.WindowFlags.NoScrollbar)
         local PAD         = 10
-        local scrollbarW  = (imgui.GetStyle() and imgui.GetStyle().ScrollbarSize) or 16
-        local SAFEMARGIN  = scrollbarW + 10
+        local SAFEMARGIN  = 8
         local avail   = imgui.GetContentRegionAvail().x
         local availY  = imgui.GetContentRegionAvail().y
-        local CELL    = catalogImgSize
-        local cols    = math.max(1, math.floor((avail - SAFEMARGIN + PAD) / (CELL + PAD)))
+        local baseCell = catalogImgSize or 150
+        local cols    = math.max(1, math.floor((avail - SAFEMARGIN + PAD) / (baseCell + PAD)))
+        local CELL    = math.max(baseCell, math.floor((avail - SAFEMARGIN - PAD * (cols - 1)) / cols))
         local col     = 0
-        local bh0     = CELL - 40
+        local bh0     = math.max(55, baseCell - 40)
 
         local textLineH = imgui.GetTextLineHeight()
         local fixedRowH = bh0 + 20 + textLineH + 12
@@ -16064,7 +16520,7 @@ imgui.PopItemWidth()
             imgui.BeginGroup()
                 local tex   = getTex(obj.id)
                 local bw    = CELL
-                local bh    = CELL - 40
+                local bh    = bh0
                 local isFav = favorites[obj.id]
                 if tex then
                     local texAlpha = 1.0
@@ -16074,7 +16530,14 @@ imgui.PopItemWidth()
                     imgui.PushStyleVarFloat(imgui.StyleVar.Alpha, texAlpha)
                     imgui.Image(tex, imgui.ImVec2(bw, bh))
                     imgui.PopStyleVar()
-                    if isFav then
+                    local isPriorityWall = WALL_PRIORITY_IDS and WALL_PRIORITY_IDS[tonumber(obj.id)]
+                    if isPriorityWall then
+                        local rMin = imgui.GetItemRectMin()
+                        local rMax = imgui.GetItemRectMax()
+                        imgui.GetWindowDrawList():AddRect(rMin, rMax, 0xFF1898FF, 3.0, 15, 2.5)
+                        imgui.GetWindowDrawList():AddRectFilled(imgui.ImVec2(rMin.x + 3, rMin.y + 3), imgui.ImVec2(rMin.x + 98, rMin.y + 21), 0xDD141822, 4.0)
+                        imgui.GetWindowDrawList():AddText(imgui.ImVec2(rMin.x + 7, rMin.y + 5), 0xFF33B5FF, fa.ICON_STAR .. u8" Без засветов")
+                    elseif isFav then
                         imgui.GetWindowDrawList():AddRect(imgui.GetItemRectMin(), imgui.GetItemRectMax(), 0xFF18D2FF, 2.0, 15, 2.0)
                     end
                     if imgui.IsItemClicked(0) then
@@ -16181,7 +16644,9 @@ end
                 end
                 imgui.SetWindowFontScale(1.0)
                 imgui.PushTextWrapPos(imgui.GetCursorPosX() + bw)
-                if isFav then
+                if WALL_PRIORITY_IDS and WALL_PRIORITY_IDS[tonumber(obj.id)] then
+                    imgui.TextColored(imgui.ImVec4(1.0, 0.65, 0.15, 1.0), (fa.ICON_FIRE or fa.ICON_STAR or "*") .. " [" .. obj.id .. "]")
+                elseif isFav then
                     imgui.TextColored(imgui.ImVec4(1.0, 0.84, 0.15, 1.0), (fa.ICON_STAR or "*") .. " [" .. obj.id .. "]")
                 else
                     imgui.TextColored(accentColor(), "[" .. obj.id .. "]")
@@ -16415,7 +16880,7 @@ local function renderTabFavorites()
             if vi > 1 then imgui.SameLine(0, 4) end
             local activeV = (favViewMode == vm.id)
             imgui.PushStyleColor(imgui.Col.Button, activeV and imgui.ImVec4(ac.x, ac.y, ac.z, 0.88) or uiBtnCol)
-            if imgui.Button(vm.lbl .. "##fview_" .. vm.id, imgui.ImVec2(58, 24)) then
+            if imgui.Button(vm.lbl .. "##fview_" .. vm.id, imgui.ImVec2(74, 24)) then
                 favViewMode = vm.id
             end
             imgui.PopStyleColor()
@@ -17473,16 +17938,14 @@ end
     local acHex = accentColorHex()
     local curSub = objScanSettingsSubTab or "scanner"
 
-    imgui.PushStyleVarVec2(imgui.StyleVar.WindowPadding, imgui.ImVec2(14, 12))
+    local tTheme = THEMES and THEMES[currentTheme]
+    local oaCardBg = (tTheme and tTheme.ChildBg) or (tTheme and tTheme.FrameBg) or imgui.ImVec4(0.11, 0.11, 0.11, 0.95)
+    local oaBtnCol = (tTheme and tTheme.Button) or imgui.ImVec4(0.18, 0.18, 0.18, 1.0)
+    oaBtnCol = imgui.ImVec4(math.min(1.0, oaBtnCol.x + 0.07), math.min(1.0, oaBtnCol.y + 0.07), math.min(1.0, oaBtnCol.z + 0.07), 1.0)
+
+    imgui.PushStyleVarVec2(imgui.StyleVar.WindowPadding, imgui.ImVec2(10, 4))
     imgui.BeginChild("##oa_main_wrap", imgui.ImVec2(0, 0), false)
     imgui.PopStyleVar()
-
-        -- Верхний заголовок раздела
-        imgui.AlignTextToFramePadding()
-        imgui.TextColored(ac, (fa.ICON_CROSSHAIRS or fa.ICON_EYE) .. u8"  СКАНЕР ОБЪЕКТОВ И 3D-АНАЛИЗ")
-        imgui.SameLine()
-        imgui.TextDisabled(u8" — поиск моделей, оси поворота и замеры")
-        imgui.Spacing()
 
         -- Современная панель вкладок (Pill / Card Tabs)
         local availW = imgui.GetContentRegionAvail().x
@@ -17521,12 +17984,13 @@ end
         imgui.Separator()
         imgui.Dummy(imgui.ImVec2(0, 6))
 
-        local function beginOaCard(id, icon, title, height)
-            imgui.PushStyleVarFloat(imgui.StyleVar.ChildRounding, 7.0)
+        local function beginOaCard(id, icon, title, height, width)
+            imgui.PushStyleVarFloat(imgui.StyleVar.ChildRounding, 8.0)
             imgui.PushStyleVarVec2(imgui.StyleVar.WindowPadding, imgui.ImVec2(14, 12))
-            imgui.PushStyleColor(imgui.Col.ChildBg, imgui.ImVec4(0.08, 0.09, 0.11, 0.55))
-            imgui.BeginChild(id, imgui.ImVec2(0, height or 0), true)
-            imgui.PopStyleColor()
+            imgui.PushStyleColor(imgui.Col.ChildBg, imgui.ImVec4(oaCardBg.x * 0.85, oaCardBg.y * 0.85, oaCardBg.z * 0.85, 0.92))
+            imgui.PushStyleColor(imgui.Col.Border, imgui.ImVec4(ac.x, ac.y, ac.z, 0.24))
+            imgui.BeginChild(id, imgui.ImVec2(width or 0, height or 0), true)
+            imgui.PopStyleColor(2)
             imgui.PopStyleVar(2)
             imgui.TextColored(ac, (icon and (icon .. "  ") or "") .. title)
             imgui.Spacing(); imgui.Separator(); imgui.Spacing()
@@ -17537,13 +18001,16 @@ end
         end
 
         if curSub == "scanner" then
-            -- Карточка 1: Бинд активации
-            beginOaCard("##oa_card_bind", fa.ICON_KEYBOARD_O, u8"Активация и клавиша сканера", 118)
+            local col2W = math.floor((availW - 10) * 0.5)
+            local topCardH = 158
+
+            -- Карточка 1 (слева): Бинд активации
+            beginOaCard("##oa_card_bind", fa.ICON_KEYBOARD_O, u8"Активация сканера", topCardH, col2W)
                 imgui.AlignTextToFramePadding()
-                imgui.Text(u8"Текущий бинд:")
-                imgui.SameLine()
+                imgui.Text(u8"Клавиша:")
+                imgui.SameLine(0, 8)
                 imgui.TextColored(imgui.ImVec4(1.0, 0.82, 0.28, 1.0), ffi.string(assistantHotkey_display))
-                imgui.SameLine(0, 20)
+                imgui.Spacing()
                 if imgui.Checkbox(u8"Режим удержания (зажать)##asmodecb", assistantHotkey_mode) then
                     saveSettings()
                 end
@@ -17551,7 +18018,7 @@ end
                 if assistantWaiting then
                     imgui.PushStyleColor(imgui.Col.Button,        imgui.ImVec4(0.80,0.20,0.10,1.0))
                     imgui.PushStyleColor(imgui.Col.ButtonHovered, imgui.ImVec4(0.90,0.30,0.10,1.0))
-                    imgui.Button(u8"  >> Нажмите любую клавишу <<  ##aswait", imgui.ImVec2(320, 28))
+                    imgui.Button(u8">> Нажмите любую клавишу <<##aswait", imgui.ImVec2(-1, 30))
                     imgui.PopStyleColor(2)
                     for vk = 1, 254 do
                         if isKeyDown(vk) and vk~=0x12 and vk~=0x11 and vk~=0x10
@@ -17567,46 +18034,52 @@ end
                         end
                     end
                 else
-                    if imgui.Button(u8"Изменить клавишу##aschange", imgui.ImVec2(165, 28)) then
+                    local bw2 = math.floor((imgui.GetContentRegionAvail().x - 8) * 0.55)
+                    imgui.PushStyleColor(imgui.Col.Button, imgui.ImVec4(ac.x * 0.80, ac.y * 0.80, ac.z * 0.80, 0.96))
+                    if imgui.Button(u8"Изменить клавишу##aschange", imgui.ImVec2(bw2, 30)) then
                         assistantWaiting = false
                         lua_thread.create(function()
                             repeat wait(0) until not isKeyDown(0x01) and not isKeyDown(0x02)
                             wait(200); assistantWaiting = true
                         end)
                     end
+                    imgui.PopStyleColor()
                     imgui.SameLine(0, 8)
-                    if imgui.Button(u8"Сбросить##asreset", imgui.ImVec2(120, 28)) then
+                    imgui.PushStyleColor(imgui.Col.Button, oaBtnCol)
+                    if imgui.Button(u8"Сбросить##asreset", imgui.ImVec2(-1, 30)) then
                         assistantHotkey_alt[0]=false; assistantHotkey_ctrl[0]=false
                         assistantHotkey_shift[0]=false; assistantHotkey_key[0]=0
                         updateAssistantDisplay(); saveSettings()
                     end
+                    imgui.PopStyleColor()
                 end
-            endOaCard()
+            imgui.EndChild()
 
-            -- Карточка 2: 3D-оси объекта (идея от eddiessh)
-            beginOaCard("##oa_card_axes", fa.ICON_ARROWS, u8"3D-оси объекта (помощь при вращении)", 136)
-                if imgui.Checkbox(u8"Показывать локальные 3D-оси (X / Y / Z) при наведении сканера##oa_axes_cb", imgui.new.bool(objScanShowAxes ~= false)) then
+            imgui.SameLine(0, 10)
+
+            -- Карточка 2 (справа): 3D-оси объекта
+            beginOaCard("##oa_card_axes", fa.ICON_ARROWS, u8"3D-оси объекта (при наведении)", topCardH, 0)
+                if imgui.Checkbox(u8"Показывать локальные 3D-оси (X / Y / Z)##oa_axes_cb", imgui.new.bool(objScanShowAxes ~= false)) then
                     objScanShowAxes = not (objScanShowAxes ~= false)
                     saveSettings()
                 end
-                imgui.SameLine(0, 18)
+                imgui.Spacing()
                 imgui.TextColored(imgui.ImVec4(0.20, 0.65, 1.0, 1.0), u8"X — Синяя")
-                imgui.SameLine(0, 10)
+                imgui.SameLine(0, 12)
                 imgui.TextColored(imgui.ImVec4(1.0, 0.30, 0.30, 1.0), u8"Y — Красная")
-                imgui.SameLine(0, 10)
+                imgui.SameLine(0, 12)
                 imgui.TextColored(imgui.ImVec4(0.25, 0.90, 0.35, 1.0), u8"Z — Зелёная")
                 imgui.Spacing()
                 imgui.AlignTextToFramePadding()
-                imgui.Text(u8"Длина стрелок осей:")
-                imgui.SameLine(0, 12)
-                imgui.PushItemWidth(220)
+                imgui.Text(u8"Длина:")
+                imgui.SameLine(0, 8)
+                imgui.PushItemWidth(-1)
                 local axLenArr = imgui.new.float(objScanAxesLen or 1.6)
                 if imgui.SliderFloat("##oa_axes_len", axLenArr, 0.6, 4.0, u8"%.1f м") then
                     objScanAxesLen = axLenArr[0]
                     saveSettings()
                 end
                 imgui.PopItemWidth()
-                imgui.TextDisabled(u8"Показывает направление осей объекта и какая ось смотрит вверх — удобно для выравнивания рулеток и /rx /ry /rz.")
             endOaCard()
 
             -- Карточка 3: Подсветка и дальность
@@ -18002,174 +18475,301 @@ local function getFavTexImage(t)
     return nil
 end
 
+sidebarTexCatCreate = false
+
 local function renderTabFavTextures()
     imgui.Indent(10)
     local W = imgui.GetContentRegionAvail().x
+    local ac = accentColor()
+    local tTheme = THEMES and THEMES[currentTheme]
+    local cardBg = (tTheme and tTheme.ChildBg) or (tTheme and tTheme.FrameBg) or imgui.ImVec4(0.11, 0.11, 0.11, 0.95)
+    local btnBase = (tTheme and tTheme.Button) or imgui.ImVec4(0.18, 0.18, 0.18, 1.0)
+    local uiBtnCol = imgui.ImVec4(math.min(1.0, btnBase.x + 0.07), math.min(1.0, btnBase.y + 0.07), math.min(1.0, btnBase.z + 0.07), 1.0)
+    local acU32 = imgui.GetColorU32Vec4(imgui.ImVec4(ac.x, ac.y, ac.z, 1.0))
+
     imgui.Spacing()
-    imgui.TextColored(imgui.GetStyle().Colors[imgui.Col.ButtonActive], fa.ICON_PICTURE_O .. u8"  \xc8\xc7\xc1\xd0\xc0\xcd\xcd\xdb\xc5 \xd2\xc5\xca\xd1\xd2\xd3\xd0\xdb")
-    imgui.SameLine(imgui.GetContentRegionAvail().x - 110)
-    if imgui.Button(u8"+ \xc4\xee\xe1\xe0\xe2\xe8\xf2\xfc##texfavadd", imgui.ImVec2(100, 22)) then showTexAdd = true end
+    imgui.TextColored(ac, fa.ICON_PICTURE_O .. u8"  ИЗБРАННЫЕ ТЕКСТУРЫ")
+    imgui.SameLine(0, 10)
+    imgui.TextDisabled(string.format(u8"(%d)", #favTextures))
     imgui.Spacing()
-    imgui.PushItemWidth(-1)
-    imgui.InputTextWithHint(u8"##texfavsearch", u8"\xcf\xee\xe8\xf1\xea...", texSearchBuf, 128)
+
+    -- Верхняя панель: поиск + добавить
+    imgui.PushItemWidth(math.max(140, W - 125))
+    imgui.InputTextWithHint(u8"##texfavsearch", u8"Поиск текстуры по названию или ID...", texSearchBuf, 128)
     imgui.PopItemWidth()
+    imgui.SameLine(0, 8)
+    if imgui.Button(fa.ICON_PLUS .. u8" Добавить##texfavadd", imgui.ImVec2(-1, 0)) then showTexAdd = true end
+
     imgui.Spacing()
-    if imgui.Button(u8"\xc2\xf1\xe5##tx0", imgui.ImVec2(60,24)) then activeTexTab=0 end
-    imgui.SameLine()
-    local txi = 1
-    for catName, _ in pairs(texCategories) do
-        if imgui.Button(catName.."##txcat_"..txi, imgui.ImVec2(100,24)) then activeTexTab=txi end
-        if imgui.IsItemClicked(1) then ctxTex=catName; ctxTexPos={x=imgui.GetMousePos().x, y=imgui.GetMousePos().y} end
-        imgui.SameLine(); txi=txi+1
+    imgui.Separator()
+    imgui.Spacing()
+
+    -- Стабильная сортировка категорий по алфавиту
+    local catNames = {}
+    for cn, _ in pairs(texCategories) do
+        catNames[#catNames + 1] = cn
     end
-    imgui.Spacing(); imgui.Separator(); imgui.Spacing()
+    table.sort(catNames, function(a, b) return a:lower() < b:lower() end)
 
-    local CARD_W = 260
-    local CARD_H = 80
-    local PAD    = 10
-    local cols   = math.max(1, math.floor((W + PAD) / (CARD_W + PAD)))
-    local col    = 0
+    local function countTexInCat(catName)
+        local cd = texCategories[catName]
+        if not cd then return 0 end
+        local c = 0
+        for idxStr, flag in pairs(cd) do
+            if flag and favTextures[tonumber(idxStr)] then c = c + 1 end
+        end
+        return c
+    end
 
-    local q = ffi.string(texSearchBuf):lower()
-    imgui.BeginChild(u8"##favtexlist", imgui.ImVec2(0,0), false)
-    for i, t in ipairs(favTextures) do
-        local show = activeTexTab == 0
-        if not show then
-            local ci2 = 1
-            for cn, cd in pairs(texCategories) do
-                if ci2 == activeTexTab and cd[tostring(i)] then show=true end
-                ci2=ci2+1
+    -- =========================================================================
+    -- ДВУХКОЛОНОЧНЫЙ МАКЕТ: СЛЕВА КАТЕГОРИИ, СПРАВА ТЕКСТУРЫ
+    -- =========================================================================
+    local leftW = 216
+
+    imgui.PushStyleVarFloat(imgui.StyleVar.ChildRounding, 6.0)
+    imgui.PushStyleVarVec2(imgui.StyleVar.WindowPadding, imgui.ImVec2(8, 8))
+    imgui.PushStyleColor(imgui.Col.ChildBg, imgui.ImVec4(cardBg.x * 0.78, cardBg.y * 0.78, cardBg.z * 0.78, 0.90))
+    imgui.PushStyleColor(imgui.Col.Border, imgui.ImVec4(ac.x, ac.y, ac.z, 0.22))
+    imgui.BeginChild("##tex_cat_sidebar", imgui.ImVec2(leftW, 0), true)
+    imgui.PopStyleColor(2)
+    imgui.PopStyleVar(2)
+
+        local sbW = imgui.GetContentRegionAvail().x
+        local dlS = imgui.GetWindowDrawList()
+
+        if sidebarTexCatCreate then
+            imgui.PushItemWidth(sbW)
+            local enterPressed = imgui.InputTextWithHint(u8"##sb_newtexcat", u8"Название категории...", texCatNameBuf, 64, imgui.InputTextFlags.EnterReturnsTrue)
+            imgui.PopItemWidth()
+            local bw2 = math.floor((sbW - 6) * 0.5)
+            local saveClicked = imgui.Button(u8"Создать##sb_tc_ok", imgui.ImVec2(bw2, 24))
+            imgui.SameLine(0, 6)
+            if imgui.Button(u8"Отмена##sb_tc_cn", imgui.ImVec2(bw2, 24)) then
+                sidebarTexCatCreate = false
+                imgui.StrCopy(texCatNameBuf, "")
+            end
+            if enterPressed or saveClicked then
+                local cn = ffi.string(texCatNameBuf):gsub("^%s*(.-)%s*$", "%1")
+                if cn ~= "" then
+                    if not texCategories[cn] then texCategories[cn] = {} end
+                    saveTexCategories()
+                end
+                imgui.StrCopy(texCatNameBuf, "")
+                sidebarTexCatCreate = false
+            end
+        else
+            imgui.PushStyleColor(imgui.Col.Button, uiBtnCol)
+            if imgui.Button(fa.ICON_PLUS .. u8"  Создать категорию##sb_tc_add", imgui.ImVec2(sbW, 28)) then
+                sidebarTexCatCreate = true
+                imgui.StrCopy(texCatNameBuf, "")
+            end
+            imgui.PopStyleColor()
+        end
+
+        imgui.Spacing(); imgui.Separator(); imgui.Spacing()
+
+        local function renderTexCatItem(catIdx, catTitle, countVal, rawCatName)
+            local isSel = (activeTexTab == catIdx)
+            local itemH = 34
+            local cp = imgui.GetCursorScreenPos()
+            local clicked = imgui.InvisibleButton("##tcat_sb_" .. tostring(catIdx) .. "_" .. catTitle, imgui.ImVec2(sbW, itemH))
+            local hov = imgui.IsItemHovered()
+            local rclicked = rawCatName and imgui.IsItemClicked(1)
+            if clicked then activeTexTab = catIdx end
+            if rclicked then ctxTex = rawCatName; ctxTexPos = { x = imgui.GetMousePos().x, y = imgui.GetMousePos().y } end
+
+            local bgC = isSel and imgui.GetColorU32Vec4(imgui.ImVec4(ac.x, ac.y, ac.z, 0.22))
+                or (hov and 0x20FFFFFF or imgui.GetColorU32Vec4(imgui.ImVec4(cardBg.x, cardBg.y, cardBg.z, 0.70)))
+            local bdC = isSel and acU32 or (hov and imgui.GetColorU32Vec4(imgui.ImVec4(ac.x, ac.y, ac.z, 0.45)) or 0x1AFFFFFF)
+            dlS:AddRectFilled(cp, imgui.ImVec2(cp.x + sbW, cp.y + itemH), bgC, 6.0)
+            dlS:AddRect(cp, imgui.ImVec2(cp.x + sbW, cp.y + itemH), bdC, 6.0)
+            if isSel then
+                dlS:AddRectFilled(imgui.ImVec2(cp.x + 1, cp.y + 6), imgui.ImVec2(cp.x + 4, cp.y + itemH - 6), acU32, 2.0)
+            end
+
+            local cntStr = tostring(countVal)
+            local cntSz = imgui.CalcTextSize(cntStr)
+            local pw = math.max(22, cntSz.x + 10)
+            dlS:AddRectFilled(imgui.ImVec2(cp.x + sbW - pw - 6, cp.y + 8), imgui.ImVec2(cp.x + sbW - 6, cp.y + 26),
+                isSel and imgui.GetColorU32Vec4(imgui.ImVec4(ac.x, ac.y, ac.z, 0.30)) or 0x22FFFFFF, 9.0)
+            dlS:AddText(imgui.ImVec2(cp.x + sbW - pw - 6 + (pw - cntSz.x) * 0.5, cp.y + 10), 0xFFFFFFFF, cntStr)
+
+            local lblX = cp.x + 10
+            dlS:PushClipRect(imgui.ImVec2(lblX, cp.y), imgui.ImVec2(cp.x + sbW - pw - 10, cp.y + itemH), true)
+            dlS:AddText(imgui.ImVec2(lblX, cp.y + 10), isSel and acU32 or 0xFFEAEAEA, catTitle)
+            dlS:PopClipRect()
+        end
+
+        renderTexCatItem(0, fa.ICON_PICTURE_O .. u8"  Все текстуры", #favTextures, nil)
+        if #catNames > 0 then
+            imgui.Dummy(imgui.ImVec2(0, 2))
+            for idx, cn in ipairs(catNames) do
+                renderTexCatItem(idx, fa.ICON_FOLDER .. "  " .. safeU8(cn), countTexInCat(cn), cn)
+            end
+        else
+            imgui.Spacing()
+            imgui.PushTextWrapPos(sbW - 4)
+            imgui.TextDisabled(u8"Категорий пока нет. Нажмите кнопку выше, чтобы создать.")
+            imgui.PopTextWrapPos()
+        end
+    imgui.EndChild()
+
+    imgui.SameLine(0, 10)
+
+    -- Правая область: список/сетка избранных текстур
+    imgui.BeginChild(u8"##favtexlist", imgui.ImVec2(0, 0), false)
+        local rightW = imgui.GetContentRegionAvail().x
+        local PAD = 10
+        local cols = math.max(1, math.floor((rightW + PAD) / (250 + PAD)))
+        local CARD_W = math.floor((rightW - PAD * (cols - 1) - 6) / cols)
+        local CARD_H = 82
+        local col = 0
+
+        local selectedCatName = (activeTexTab > 0) and catNames[activeTexTab] or nil
+        if activeTexTab > 0 and not selectedCatName then activeTexTab = 0 end
+
+        local q = ffi.string(texSearchBuf):lower()
+        local shownCount = 0
+
+        for i, t in ipairs(favTextures) do
+            local show = (selectedCatName == nil) or (texCategories[selectedCatName] and texCategories[selectedCatName][tostring(i)])
+            if show and q ~= "" then
+                local tn = tostring(t.name or ""):lower()
+                local tid = tostring(t.id or ""):lower()
+                if not tn:find(q, 1, true) and not tid:find(q, 1, true) then show = false end
+            end
+            if show then
+                shownCount = shownCount + 1
+                if col > 0 then imgui.SameLine(0, PAD) end
+                imgui.BeginGroup()
+                    local p = imgui.GetCursorScreenPos()
+                    local dl = imgui.GetWindowDrawList()
+
+                    dl:AddRectFilled(
+                        imgui.ImVec2(p.x, p.y), imgui.ImVec2(p.x + CARD_W, p.y + CARD_H), 0xFF000000 + cardBgHex(), 8)
+                    dl:AddRect(
+                        imgui.ImVec2(p.x, p.y), imgui.ImVec2(p.x + CARD_W, p.y + CARD_H), 0x55000000 + accentColorHex(), 8)
+
+                    imgui.InvisibleButton("##txcard_" .. i, imgui.ImVec2(CARD_W, CARD_H))
+                    local txclicked  = imgui.IsItemClicked(0)
+                    local txrclicked = imgui.IsItemClicked(1)
+                    local txhovered  = imgui.IsItemHovered()
+                    if txhovered then
+                        dl:AddRectFilled(
+                            imgui.ImVec2(p.x, p.y), imgui.ImVec2(p.x + CARD_W, p.y + CARD_H), 0x18FFFFFF, 8)
+                    end
+
+                    -- Превью текстуры слева (62x62)
+                    local imgBoxW = 62
+                    local imgBoxH = 62
+                    local imgX = p.x + 10
+                    local imgY = p.y + 10
+                    dl:AddRectFilled(imgui.ImVec2(imgX, imgY), imgui.ImVec2(imgX + imgBoxW, imgY + imgBoxH), 0xFF141820, 6.0)
+                    dl:AddRect(imgui.ImVec2(imgX, imgY), imgui.ImVec2(imgX + imgBoxW, imgY + imgBoxH), 0x33445566, 6.0)
+
+                    local favImg = getFavTexImage(t)
+                    if favImg then
+                        dl:AddImage(favImg, imgui.ImVec2(imgX + 2, imgY + 2), imgui.ImVec2(imgX + imgBoxW - 2, imgY + imgBoxH - 2), imgui.ImVec2(0, 0), imgui.ImVec2(1, 1))
+                    else
+                        dl:AddText(imgui.ImVec2(imgX + 23, imgY + 23), 0x55FFFFFF, fa.ICON_PICTURE_O)
+                    end
+
+                    -- Текст справа от превью
+                    local textX = p.x + 82
+                    imgui.SetCursorScreenPos(imgui.ImVec2(textX, p.y + 10))
+                    imgui.PushTextWrapPos(p.x + CARD_W - 8)
+                    imgui.TextColored(imgui.ImVec4(1.0, 1.0, 1.0, 1.0), safeU8(t.name or "Текстура"))
+                    imgui.PopTextWrapPos()
+
+                    imgui.SetCursorScreenPos(imgui.ImVec2(textX, p.y + 32))
+                    local idStr = tostring(t.id or "")
+                    local idLabel = tonumber(t.id) and (safeU8("Номер: ") .. idStr) or (safeU8("Текстура: ") .. idStr)
+                    imgui.TextColored(imgui.ImVec4(0.55, 0.55, 0.60, 1.0), idLabel)
+
+                    imgui.SetCursorScreenPos(imgui.ImVec2(textX, p.y + 52))
+                    if t.note and t.note ~= "" then
+                        imgui.TextColored(imgui.ImVec4(0.55, 0.75, 0.55, 1.0), fa.ICON_COMMENT .. " " .. safeU8(t.note))
+                    else
+                        imgui.TextColored(imgui.ImVec4(0.45, 0.45, 0.45, 1.0), safeU8("ЛКМ - Применить | ПКМ - меню"))
+                    end
+
+                    if txclicked then
+                        local sId = tostring(t.id or "")
+                        if tonumber(sId) then
+                            imgui.StrCopy(mtSearchBuf, sId)
+                            SwitchTab(5)
+                        else
+                            setClipboardText(sId)
+                            imgui.StrCopy(mtSearchBuf, sId)
+                            sampSendChat(string.format("/mtset 0 %s", sId))
+                            showToastQuick(safeU8("Текстура нанесена"), safeU8("Слот #0: " .. sId))
+                            SwitchTab(5)
+                        end
+                    end
+                    if txrclicked then ctxTex = i; ctxTexPos = { x = imgui.GetMousePos().x, y = imgui.GetMousePos().y } end
+                imgui.EndGroup()
+                col = col + 1
+                if col >= cols then col = 0; imgui.Spacing() end
             end
         end
-        if q ~= "" and not t.name:lower():find(q,1,true) and not t.id:lower():find(q,1,true) then show=false end
-        if show then
-            if col > 0 then imgui.SameLine(0, PAD) end
-            imgui.BeginGroup()
-                local p = imgui.GetCursorScreenPos()
-                local dl = imgui.GetWindowDrawList()
 
-                -- Фон карточки
-                dl:AddRectFilled(
-                    imgui.ImVec2(p.x, p.y), imgui.ImVec2(p.x+CARD_W, p.y+CARD_H), 0xFF000000 + cardBgHex(), 8)
-                dl:AddRect(
-                    imgui.ImVec2(p.x, p.y), imgui.ImVec2(p.x+CARD_W, p.y+CARD_H), 0x55000000 + accentColorHex(), 8)
-
-                -- Невидимая кнопка поверх карточки для клика
-                imgui.InvisibleButton("##txcard_"..i, imgui.ImVec2(CARD_W, CARD_H))
-                local txclicked  = imgui.IsItemClicked(0)
-                local txrclicked = imgui.IsItemClicked(1)
-                local txhovered  = imgui.IsItemHovered()
-                if txhovered then
-                    dl:AddRectFilled(
-                        imgui.ImVec2(p.x,p.y), imgui.ImVec2(p.x+CARD_W,p.y+CARD_H), 0x15E07200, 8)
-                end
-
-                -- Превью текстуры слева (60x60)
-                local imgBoxW = 60
-                local imgBoxH = 60
-                local imgX = p.x + 10
-                local imgY = p.y + 10
-                dl:AddRectFilled(imgui.ImVec2(imgX, imgY), imgui.ImVec2(imgX + imgBoxW, imgY + imgBoxH), 0xFF141820, 6.0)
-                dl:AddRect(imgui.ImVec2(imgX, imgY), imgui.ImVec2(imgX + imgBoxW, imgY + imgBoxH), 0x33445566, 6.0)
-
-                local favImg = getFavTexImage(t)
-                if favImg then
-                    dl:AddImage(favImg, imgui.ImVec2(imgX + 2, imgY + 2), imgui.ImVec2(imgX + imgBoxW - 2, imgY + imgBoxH - 2), imgui.ImVec2(0, 0), imgui.ImVec2(1, 1))
-                else
-                    dl:AddText(imgui.ImVec2(imgX + 22, imgY + 22), 0x55FFFFFF, fa.ICON_PICTURE_O)
-                end
-
-                -- Текстовая информация справа от миниатюры
-                local textX = p.x + 78
-
-                imgui.SetCursorScreenPos(imgui.ImVec2(textX, p.y + 10))
-                imgui.PushTextWrapPos(p.x + CARD_W - 8)
-                imgui.TextColored(imgui.ImVec4(1.0, 1.0, 1.0, 1.0), safeU8(t.name or "Текстура"))
-                imgui.PopTextWrapPos()
-
-                imgui.SetCursorScreenPos(imgui.ImVec2(textX, p.y + 32))
-                local idStr = tostring(t.id or "")
-                local idLabel = tonumber(t.id) and (safeU8("Номер: ") .. idStr) or (safeU8("Текстура: ") .. idStr)
-                imgui.TextColored(imgui.ImVec4(0.55, 0.55, 0.60, 1.0), idLabel)
-
-                imgui.SetCursorScreenPos(imgui.ImVec2(textX, p.y + 52))
-                if t.note and t.note ~= "" then
-                    imgui.TextColored(imgui.ImVec4(0.55, 0.75, 0.55, 1.0), fa.ICON_COMMENT .. " " .. safeU8(t.note))
-                else
-                    imgui.TextColored(imgui.ImVec4(0.45, 0.45, 0.45, 1.0), safeU8("ЛКМ  Применить | ПКМ  меню"))
-                end
-
-                if txclicked then
-                    local sId = tostring(t.id or "")
-                    if tonumber(sId) then
-                        imgui.StrCopy(mtSearchBuf, sId)
-                        SwitchTab(5)
-                    else
-                        setClipboardText(sId)
-                        imgui.StrCopy(mtSearchBuf, sId)
-                        sampSendChat(string.format("/mtset 0 %s", sId))
-                        showToastQuick(safeU8("Текстура нанесена"), safeU8("Слот #0: " .. sId))
-                        SwitchTab(5)
-                    end
-                end
-                if txrclicked then ctxTex=i; ctxTexPos={x=imgui.GetMousePos().x, y=imgui.GetMousePos().y} end
-            imgui.EndGroup()
-            col = col+1
-            if col >= cols then col=0; imgui.Spacing() end
+        if #favTextures == 0 then
+            imgui.Spacing()
+            imgui.TextColored(imgui.ImVec4(0.55, 0.55, 0.58, 1.0), u8"Пока пусто. Нажмите '+ Добавить' или добавьте текстуру из каталога.")
+        elseif shownCount == 0 then
+            imgui.Spacing()
+            imgui.TextColored(imgui.ImVec4(0.55, 0.55, 0.58, 1.0), u8"В этой категории нет текстур (или ничего не найдено по поиску).")
         end
-    end
-    imgui.EndChild()
-    if #favTextures == 0 then
-        imgui.Spacing()
-        imgui.TextColored(imgui.ImVec4(0.5,0.5,0.5,1.0), u8"\xcf\xf3\xf1\xf2\xee. \xcd\xe0\xe6\xec\xe8\xf2\xe5 '+ \xc4\xee\xe1\xe0\xe2\xe8\xf2\xfc'.")
-    end
     imgui.EndChild()
 
     -- ПКМ по текстуре
     if ctxTex and ctxTexPos and type(ctxTex) == "number" then
         imgui.SetNextWindowPos(imgui.ImVec2(ctxTexPos.x, ctxTexPos.y), imgui.Cond.Always)
-        imgui.Begin(u8"##ctxtex", nil, imgui.WindowFlags.NoTitleBar+imgui.WindowFlags.NoResize+imgui.WindowFlags.AlwaysAutoResize)
-            if not imgui.IsWindowHovered() and imgui.IsMouseClicked(0) then ctxTex=nil; ctxTexPos=nil; showTexCatCreate=false end
-            if imgui.Button(fa.ICON_TRASH .. u8" \xd3\xe4\xe0\xeb\xe8\xf2\xfc##txdel", imgui.ImVec2(185,0)) then
-                for _, cd in pairs(texCategories) do cd[tostring(ctxTex)]=nil end
+        imgui.Begin(u8"##ctxtex", nil, imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoResize + imgui.WindowFlags.AlwaysAutoResize)
+            if not imgui.IsWindowHovered() and imgui.IsMouseClicked(0) then ctxTex = nil; ctxTexPos = nil; showTexCatCreate = false end
+            if imgui.Button(fa.ICON_TRASH .. u8" Удалить##txdel", imgui.ImVec2(185, 0)) then
+                for _, cd in pairs(texCategories) do cd[tostring(ctxTex)] = nil end
                 table.remove(favTextures, ctxTex)
                 saveFavTextures(); saveTexCategories()
-                ctxTex=nil; ctxTexPos=nil
+                ctxTex = nil; ctxTexPos = nil
             end
-            if imgui.Button(fa.ICON_PENCIL .. u8" \xcf\xe5\xf0\xe5\xe8\xec\xe5\xed\xee\xe2\xe0\xf2\xfc##texren", imgui.ImVec2(185,0)) then
+            if imgui.Button(fa.ICON_PENCIL .. u8" Переименовать##texren", imgui.ImVec2(185, 0)) then
                 renameTex = ctxTex
                 imgui.StrCopy(renameTexBuf, favTextures[ctxTex] and favTextures[ctxTex].name or "")
-                ctxTex=nil; ctxTexPos=nil
+                ctxTex = nil; ctxTexPos = nil
             end
-            if imgui.Button(fa.ICON_PENCIL .. u8" \xc7\xe0\xec\xe5\xf2\xea\xe0##txnote", imgui.ImVec2(185,0)) then
+            if imgui.Button(fa.ICON_PENCIL .. u8" Заметка##txnote", imgui.ImVec2(185, 0)) then
                 editTexNote = ctxTex
                 local cur = favTextures[ctxTex] and favTextures[ctxTex].note or ""
                 imgui.StrCopy(editTexNoteBuf, cur)
-                ctxTex=nil; ctxTexPos=nil
+                ctxTex = nil; ctxTexPos = nil
             end
             imgui.Separator()
-            imgui.Text(u8"\xca\xe0\xf2\xe5\xe3\xee\xf0\xe8\xff:")
+            imgui.Text(u8"Категория:")
             imgui.Separator()
             if showTexCatCreate then
                 imgui.PushItemWidth(140)
                 if imgui.InputText(u8"##ntxcn", texCatNameBuf, 64, imgui.InputTextFlags.EnterReturnsTrue) then
                     local cn = ffi.string(texCatNameBuf)
-                    if cn~="" then if not texCategories[cn] then texCategories[cn]={} end; texCategories[cn][tostring(ctxTex)]=true; saveTexCategories() end
-                    imgui.StrCopy(texCatNameBuf,''); showTexCatCreate=false; ctxTex=nil; ctxTexPos=nil
+                    if cn ~= "" then if not texCategories[cn] then texCategories[cn] = {} end; texCategories[cn][tostring(ctxTex)] = true; saveTexCategories() end
+                    imgui.StrCopy(texCatNameBuf, ''); showTexCatCreate = false; ctxTex = nil; ctxTexPos = nil
                 end
                 imgui.PopItemWidth()
             else
-                if imgui.Button(u8"+ \xd1\xee\xe7\xe4\xe0\xf2\xfc \xea\xe0\xf2\xe5\xe3\xee\xf0\xe8\xfe##txcc", imgui.ImVec2(185,0)) then showTexCatCreate=true end
-                for cn, cd in pairs(texCategories) do
-                    local inCat = cd[tostring(ctxTex)]
-                    if imgui.Button((inCat and "- " or "+ ")..cn.."##txcc_"..cn, imgui.ImVec2(155,0)) then
-                        if inCat then cd[tostring(ctxTex)]=nil else cd[tostring(ctxTex)]=true end
-                        saveTexCategories(); ctxTex=nil; ctxTexPos=nil
-                    end
-                    imgui.SameLine()
-                    if imgui.Button(u8"X##txdel_"..cn, imgui.ImVec2(26,0)) then
-                        texCategories[cn]=nil; saveTexCategories()
-                        if activeTexTab~=0 then activeTexTab=0 end; ctxTex=nil; ctxTexPos=nil
+                if imgui.Button(u8"+ Создать категорию##txcc", imgui.ImVec2(185, 0)) then showTexCatCreate = true end
+                for _, cn in ipairs(catNames) do
+                    local cd = texCategories[cn]
+                    if cd then
+                        local inCat = cd[tostring(ctxTex)]
+                        if imgui.Button((inCat and "- " or "+ ") .. safeU8(cn) .. "##txcc_" .. cn, imgui.ImVec2(155, 0)) then
+                            if inCat then cd[tostring(ctxTex)] = nil else cd[tostring(ctxTex)] = true end
+                            saveTexCategories(); ctxTex = nil; ctxTexPos = nil
+                        end
+                        imgui.SameLine()
+                        if imgui.Button(u8"X##txdel_" .. cn, imgui.ImVec2(26, 0)) then
+                            texCategories[cn] = nil; saveTexCategories()
+                            if activeTexTab ~= 0 then activeTexTab = 0 end; ctxTex = nil; ctxTexPos = nil
+                        end
                     end
                 end
             end
@@ -18179,70 +18779,93 @@ local function renderTabFavTextures()
     -- ПКМ по категории
     if ctxTex and ctxTexPos and type(ctxTex) == "string" then
         imgui.SetNextWindowPos(imgui.ImVec2(ctxTexPos.x, ctxTexPos.y), imgui.Cond.Always)
-        imgui.Begin(u8"##ctxtexcat", nil, imgui.WindowFlags.NoTitleBar+imgui.WindowFlags.NoResize+imgui.WindowFlags.AlwaysAutoResize)
-            if not imgui.IsWindowHovered() and imgui.IsMouseClicked(0) then ctxTex=nil; ctxTexPos=nil end
-            if imgui.Button(fa.ICON_TRASH .. u8" \xd3\xe4\xe0\xeb\xe8\xf2\xfc \xea\xe0\xf2\xe5\xe3\xee\xf0\xe8\xfe##txcatdel", imgui.ImVec2(185,0)) then
-                texCategories[ctxTex]=nil; saveTexCategories()
-                if activeTexTab~=0 then activeTexTab=0 end; ctxTex=nil; ctxTexPos=nil
+        imgui.Begin(u8"##ctxtexcat", nil, imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoResize + imgui.WindowFlags.AlwaysAutoResize)
+            if not imgui.IsWindowHovered() and imgui.IsMouseClicked(0) then ctxTex = nil; ctxTexPos = nil end
+            if imgui.Button(fa.ICON_TRASH .. u8" Удалить категорию##txcatdel", imgui.ImVec2(185, 0)) then
+                texCategories[ctxTex] = nil; saveTexCategories()
+                if activeTexTab ~= 0 then activeTexTab = 0 end; ctxTex = nil; ctxTexPos = nil
             end
         imgui.End()
     end
 
     -- Окно заметки
     if editTexNote then
-        imgui.SetNextWindowPos(imgui.ImVec2(sw/2, sh/2), imgui.Cond.Always, imgui.ImVec2(0.5,0.5))
+        imgui.SetNextWindowPos(imgui.ImVec2(sw / 2, sh / 2), imgui.Cond.Always, imgui.ImVec2(0.5, 0.5))
         imgui.SetNextWindowSize(imgui.ImVec2(340, 148), imgui.Cond.Always)
-        imgui.Begin(u8"\xc7\xe0\xec\xe5\xf2\xea\xe0##txnotewin", nil, imgui.WindowFlags.NoTitleBar+imgui.WindowFlags.NoResize)
-            imgui.Text(u8"\xc7\xe0\xec\xe5\xf2\xea\xe0 \xea \xf2\xe5\xea\xf1\xf2\xf3\xf0\xe5:")
+        imgui.Begin(u8"Заметка##txnotewin", nil, imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoResize)
+            imgui.Text(u8"Заметка к текстуре:")
             imgui.PushItemWidth(-1)
             imgui.InputText(u8"##txnoteinp", editTexNoteBuf, 256)
             imgui.PopItemWidth()
             imgui.Spacing(); imgui.Separator()
-            if imgui.Button(u8"\xd1\xee\xf5\xf0\xe0\xed\xe8\xf2\xfc##txnotesv", imgui.ImVec2(155,28)) then
+            if imgui.Button(u8"Сохранить##txnotesv", imgui.ImVec2(155, 28)) then
                 local txt = ffi.string(editTexNoteBuf)
                 if favTextures[editTexNote] then favTextures[editTexNote].note = txt end
                 saveFavTextures(); editTexNote = nil
             end
             imgui.SameLine()
-            if imgui.Button(u8"\xce\xf2\xec\xe5\xed\xe0##txnotecn", imgui.ImVec2(155,28)) then
+            if imgui.Button(u8"Отмена##txnotecn", imgui.ImVec2(155, 28)) then
                 editTexNote = nil
             end
         imgui.End()
     end
-
-    -- Окно добавить
-    imgui.Indent(10)
 end
+sidebarScriptCatCreate = sidebarScriptCatCreate or false
+scriptMainSearchBuf    = scriptMainSearchBuf or imgui.new.char[64]("")
 
 local function renderTabScripts()
     imgui.Indent(10)
     local W = imgui.GetContentRegionAvail().x
-    imgui.Spacing()
-    imgui.TextColored(imgui.GetStyle().Colors[imgui.Col.ButtonActive], fa.ICON_CODE .. u8"  СКРИПТЫ")
-    imgui.Spacing()
+    local ac = accentColor()
+    local tTheme = THEMES and THEMES[currentTheme]
+    local cardBg = (tTheme and tTheme.ChildBg) or (tTheme and tTheme.FrameBg) or imgui.ImVec4(0.11, 0.11, 0.11, 0.95)
+    local btnBase = (tTheme and tTheme.Button) or imgui.ImVec4(0.18, 0.18, 0.18, 1.0)
+    local uiBtnCol = imgui.ImVec4(math.min(1.0, btnBase.x + 0.07), math.min(1.0, btnBase.y + 0.07), math.min(1.0, btnBase.z + 0.07), 1.0)
+    local acU32 = imgui.GetColorU32Vec4(imgui.ImVec4(ac.x, ac.y, ac.z, 1.0))
 
-    -- Переключатель подраздела: "Скрипты" (основной) / "Избранные скрипты"
-    local subBtnW = (imgui.GetContentRegionAvail().x - 8) / 2
+    imgui.Spacing()
+    imgui.AlignTextToFramePadding()
+    imgui.TextColored(ac, fa.ICON_CODE .. u8"  СКРИПТЫ")
+    imgui.SameLine(0, 8)
+    imgui.TextDisabled(string.format("(%d / %d)", #scriptCards, #scripts))
+
     local isFavSub = (scriptsSubSection == "fav")
+    local rightCtrlW = 475
+    imgui.SameLine(math.max(220, W - rightCtrlW))
 
     if not isFavSub then imgui.PushStyleColor(imgui.Col.Button, accentColorA(0.85)) end
-    if imgui.Button(fa.ICON_CODE .. u8"  Скрипты##scsub_main", imgui.ImVec2(subBtnW, 30)) then
+    if imgui.Button(fa.ICON_CODE .. u8" Скрипты##scsub_main", imgui.ImVec2(110, 26)) then
         scriptsSubSection = "main"
     end
     if not isFavSub then imgui.PopStyleColor() end
 
-    imgui.SameLine(0, 8)
-
+    imgui.SameLine(0, 6)
     if isFavSub then imgui.PushStyleColor(imgui.Col.Button, accentColorA(0.85)) end
-    if imgui.Button(fa.ICON_STAR .. u8"  Избранные скрипты##scsub_fav", imgui.ImVec2(subBtnW, 30)) then
+    if imgui.Button(fa.ICON_STAR .. u8" Избранные##scsub_fav", imgui.ImVec2(120, 26)) then
         scriptsSubSection = "fav"
     end
     if isFavSub then imgui.PopStyleColor() end
 
-    imgui.Spacing()
-    if imgui.Button(fa.ICON_CUBES .. u8"  Автоконфигуратор ивент-блоков (/eblock)##open_eblock_btn", imgui.ImVec2(-1, 30)) then
-        eblock.windowOpen[0] = not eblock.windowOpen[0]
+    imgui.SameLine(0, 6)
+    imgui.PushStyleColor(imgui.Col.Button, imgui.ImVec4(ac.x * 0.78, ac.y * 0.78, ac.z * 0.78, 0.95))
+    if imgui.Button(fa.ICON_CUBES .. u8" Конфигуратор /eblock##open_eblock_btn", imgui.ImVec2(168, 26)) then
+        eblock.windowOpen[0] = true
+        winOpen[0] = false
     end
+    imgui.PopStyleColor()
+
+    imgui.SameLine(0, 6)
+    if imgui.Button(fa.ICON_PLUS .. u8"##sc_top_add", imgui.ImVec2(32, 26)) then
+        if isFavSub then
+            showScriptAdd = true
+        else
+            showScriptCardAdd = true
+            imgui.StrCopy(scriptCardNameBuf, "")
+            imgui.StrCopy(scriptCardIdBuf, "")
+        end
+    end
+    if imgui.IsItemHovered() then imgui.SetTooltip(isFavSub and u8"Добавить в избранные скрипты" or u8"Добавить скрипт") end
+
     imgui.Spacing(); imgui.Separator(); imgui.Spacing()
 
     if scriptsSubSection == "main" then
@@ -18253,91 +18876,95 @@ local function renderTabScripts()
         }
 
         if not scriptViewId then
-            -- Сетка карточек добавленных скриптов
-            if imgui.Button(fa.ICON_PLUS .. u8" Добавить скрипт##scriptcardadd", imgui.ImVec2(180, 30)) then
+            local cwAvail = imgui.GetContentRegionAvail().x
+            imgui.PushItemWidth(math.max(160, cwAvail - 170))
+            imgui.InputTextWithHint("##sc_main_srch", u8"Поиск скрипта по названию или ID...", scriptMainSearchBuf, 64)
+            imgui.PopItemWidth()
+            imgui.SameLine(0, 8)
+            if imgui.Button(fa.ICON_PLUS .. u8" Добавить скрипт##scriptcardadd", imgui.ImVec2(-1, 0)) then
                 showScriptCardAdd = true
                 imgui.StrCopy(scriptCardNameBuf, "")
                 imgui.StrCopy(scriptCardIdBuf, "")
             end
-            imgui.Spacing(); imgui.Separator(); imgui.Spacing()
+            imgui.Spacing()
 
-            if #scriptCards == 0 then
-                imgui.TextColored(imgui.ImVec4(0.5, 0.5, 0.5, 1.0), u8"Скриптов нет. Нажмите «+ Добавить скрипт».")
-            else
-                local cardW, cardH = 130, 165
-                local imgSize = 80
-                local pad = 10
-                local avail = imgui.GetContentRegionAvail().x
-                local cols = math.max(1, math.floor((avail + pad) / (cardW + pad)))
-                local col = 0
+            local mq = ffi.string(scriptMainSearchBuf):lower()
+            imgui.BeginChild("##sc_main_grid", imgui.ImVec2(0, 0), false)
+                if #scriptCards == 0 then
+                    imgui.Spacing()
+                    imgui.TextColored(imgui.ImVec4(0.55, 0.55, 0.58, 1.0), u8"Скриптов пока нет. Нажмите «+ Добавить скрипт» или используйте /eblock.")
+                else
+                    local gw = imgui.GetContentRegionAvail().x
+                    local pad = 10
+                    local cols = math.max(1, math.floor((gw + pad) / (260 + pad)))
+                    local cardW = math.floor((gw - pad * (cols - 1) - 6) / cols)
+                    local cardH = 108
+                    local col = 0
+                    local shownMain = 0
 
-                for i, card in ipairs(scriptCards) do
-                    local p = imgui.GetCursorScreenPos()
-                    imgui.GetWindowDrawList():AddRectFilled(
-                        imgui.ImVec2(p.x, p.y), imgui.ImVec2(p.x + cardW, p.y + cardH),
-                        0xFF000000 + cardBgHex(), 8)
-                    imgui.GetWindowDrawList():AddRect(
-                        imgui.ImVec2(p.x, p.y), imgui.ImVec2(p.x + cardW, p.y + cardH),
-                        0x66000000 + accentColorHex(), 8)
+                    for i, card in ipairs(scriptCards) do
+                        local cn = tostring(card.name or "")
+                        local cid = tostring(card.id or "")
+                        if mq == "" or cn:lower():find(mq, 1, true) or cid:lower():find(mq, 1, true) then
+                            shownMain = shownMain + 1
+                            if col > 0 then imgui.SameLine(0, pad) end
+                            imgui.BeginGroup()
+                                local p = imgui.GetCursorScreenPos()
+                                local dl = imgui.GetWindowDrawList()
+                                dl:AddRectFilled(p, imgui.ImVec2(p.x + cardW, p.y + cardH), 0xFF000000 + cardBgHex(), 8.0)
+                                dl:AddRect(p, imgui.ImVec2(p.x + cardW, p.y + cardH), 0x55000000 + accentColorHex(), 8.0)
 
-                    imgui.SetCursorScreenPos(imgui.ImVec2(p.x + (cardW - imgSize) / 2, p.y + 10))
-                    local tex = getTex("3386")
-                    if tex then
-                        imgui.Image(tex, imgui.ImVec2(imgSize, imgSize))
+                                imgui.SetCursorScreenPos(imgui.ImVec2(p.x + 12, p.y + 10))
+                                imgui.TextColored(ac, fa.ICON_CODE .. "  " .. cn)
+                                imgui.SetCursorScreenPos(imgui.ImVec2(p.x + 12, p.y + 32))
+                                local blks = scriptBlocks[card.id] or {}
+                                imgui.TextDisabled(u8(string.format("ID: #%s  |  Блоков: %d", cid, #blks)))
+
+                                imgui.SetCursorScreenPos(imgui.ImVec2(p.x + 12, p.y + 66))
+                                local openW = cardW - 64
+                                imgui.PushStyleColor(imgui.Col.Button, imgui.ImVec4(ac.x * 0.78, ac.y * 0.78, ac.z * 0.78, 0.95))
+                                if imgui.Button(fa.ICON_CUBES .. u8" Открыть блоки##sc_open_" .. i, imgui.ImVec2(openW, 28)) then
+                                    scriptViewId = card.id
+                                    local sidStr = cid:match("%d+") or cid
+                                    safeSendScr(sidStr)
+                                end
+                                imgui.PopStyleColor()
+                                imgui.SameLine(0, 6)
+                                imgui.PushStyleColor(imgui.Col.Button, uiBtnCol)
+                                if imgui.Button(fa.ICON_ELLIPSIS_H .. "##sc_ctx_" .. i, imgui.ImVec2(34, 28)) then
+                                    ctxScriptCard = i
+                                    ctxScriptCardPos = imgui.GetMousePos()
+                                end
+                                imgui.PopStyleColor()
+                            imgui.EndGroup()
+                            col = col + 1
+                            if col >= cols then col = 0; imgui.Spacing() end
+                        end
                     end
-
-                    imgui.SetCursorScreenPos(imgui.ImVec2(p.x + 6, p.y + imgSize + 16))
-                    imgui.PushTextWrapPos(p.x + cardW - 6)
-                    imgui.TextColored(imgui.ImVec4(1,1,1,1), card.name)
-                    imgui.PopTextWrapPos()
-
-                    imgui.SetCursorScreenPos(imgui.ImVec2(p.x + 6, p.y + imgSize + 36))
-                    imgui.TextColored(imgui.ImVec4(0.55,0.55,0.55,1.0), "#" .. card.id)
-
-                    imgui.SetCursorScreenPos(imgui.ImVec2(p.x + 6, p.y + cardH - 20))
-                    imgui.TextColored(imgui.ImVec4(0.45,0.45,0.45,1.0), u8"ЛКМ: открыть")
-                    imgui.SetCursorScreenPos(imgui.ImVec2(p.x + 6, p.y + cardH - 8))
-
-                    imgui.SetCursorScreenPos(p)
-                    local cardClicked = imgui.InvisibleButton("##scriptcard" .. i, imgui.ImVec2(cardW, cardH)) or imgui.IsItemClicked(0)
-                    if cardClicked then
-                        scriptViewId = card.id
-                        local sidStr = tostring(card.id):match("%d+") or tostring(card.id)
-                        safeSendScr(sidStr)
-                    end
-                    if imgui.IsItemClicked(1) then
-                        ctxScriptCard = i
-                        ctxScriptCardPos = imgui.GetMousePos()
-                        imgui.OpenPopup("##ctxscriptcard")
-                    end
-
-                    col = col + 1
-                    if col >= cols then
-                        col = 0
-                        imgui.SetCursorScreenPos(imgui.ImVec2(p.x, p.y + cardH + pad))
-                    else
-                        imgui.SetCursorScreenPos(imgui.ImVec2(p.x + cardW + pad, p.y))
+                    if shownMain == 0 then
+                        imgui.TextDisabled(u8"По запросу ничего не найдено.")
                     end
                 end
-                if col ~= 0 then imgui.NewLine() end
-            end
+            imgui.EndChild()
 
-            if ctxScriptCard then
-                imgui.SetNextWindowPos(ctxScriptCardPos)
-                if imgui.BeginPopup("##ctxscriptcard") then
-                    if imgui.Selectable(fa.ICON_PENCIL .. u8"  Переименовать") then
-                        renameScriptCardIdx = ctxScriptCard
-                        imgui.StrCopy(renameScriptCardBuf, scriptCards[ctxScriptCard].name)
-                    end
-                    if imgui.Selectable(fa.ICON_TRASH .. u8"  Удалить") then
-                        table.remove(scriptCards, ctxScriptCard)
-                        saveScriptCards()
+            if ctxScriptCard and ctxScriptCardPos and scriptCards[ctxScriptCard] then
+                imgui.SetNextWindowPos(ctxScriptCardPos, imgui.Cond.Always)
+                imgui.Begin("##ctxscriptcard_win", nil, imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoResize + imgui.WindowFlags.AlwaysAutoResize + imgui.WindowFlags.NoSavedSettings)
+                    if not imgui.IsWindowHovered() and imgui.IsMouseClicked(0) then
                         ctxScriptCard = nil
                     end
-                    imgui.EndPopup()
-                else
-                    ctxScriptCard = nil
-                end
+                    if ctxScriptCard then
+                        if imgui.Button(fa.ICON_PENCIL .. u8"  Переименовать##scc_rn", imgui.ImVec2(165, 26)) then
+                            renameScriptCardIdx = ctxScriptCard
+                            imgui.StrCopy(renameScriptCardBuf, scriptCards[ctxScriptCard].name)
+                            ctxScriptCard = nil
+                        end
+                        if imgui.Button(fa.ICON_TRASH .. u8"  Удалить##scc_dl", imgui.ImVec2(165, 26)) then
+                            confirmDeleteScriptIdx = ctxScriptCard
+                            ctxScriptCard = nil
+                        end
+                    end
+                imgui.End()
             end
 
             if popupShouldDraw("scriptcardadd", showScriptCardAdd) then
@@ -18358,27 +18985,30 @@ local function renderTabScripts()
                 imgui.End()
                 imgui.PopStyleColor()
 
-                -- 2. УВЕЛИЧЕННОЕ ОКНО ДОБАВЛЕНИЯ СКРИПТА
-                imgui.SetNextWindowSize(imgui.ImVec2(500, 195), imgui.Cond.Always)
+                -- 2. КОМПАКТНОЕ ТЕМАТИЧЕСКОЕ ОКНО ДОБАВЛЕНИЯ СКРИПТА (БЕЗ КРЕСТИКА)
+                imgui.SetNextWindowSize(imgui.ImVec2(390, 212), imgui.Cond.Always)
                 imgui.SetNextWindowPos(imgui.ImVec2(sw/2, sh/2), imgui.Cond.Always, imgui.ImVec2(0.5, 0.5))
                 imgui.SetNextWindowBgAlpha(0.98 * a)
                 imgui.PushStyleVarFloat(imgui.StyleVar.Alpha, a)
-                imgui.PushStyleColor(imgui.Col.TitleBgActive, accentColorA(1.0))
-                imgui.Begin(u8"Добавить скрипт##scriptcardaddwin", closeAdd, imgui.WindowFlags.NoResize + imgui.WindowFlags.NoCollapse + imgui.WindowFlags.NoScrollbar)
-                    imgui.Spacing()
-                    imgui.Text(u8"Название:")
+                imgui.PushStyleVarFloat(imgui.StyleVar.WindowRounding, 10.0)
+                imgui.PushStyleColor(imgui.Col.Border, imgui.ImVec4(ac.x, ac.y, ac.z, 0.55))
+                imgui.Begin(u8"##scriptcardaddwin", nil, imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoResize + imgui.WindowFlags.NoMove + imgui.WindowFlags.NoScrollbar + imgui.WindowFlags.NoSavedSettings)
+                    imgui.TextColored(ac, fa.ICON_CODE .. u8"  Добавить скрипт")
+                    imgui.Separator(); imgui.Spacing()
+                    imgui.TextDisabled(u8"Название:")
                     imgui.PushItemWidth(-1)
                     imgui.InputTextWithHint(u8"##scriptcardname", u8"Введите название скрипта...", scriptCardNameBuf, 64)
                     imgui.PopItemWidth()
                     imgui.Spacing()
-                    imgui.Text(u8"Номер скрипта:")
+                    imgui.TextDisabled(u8"Номер скрипта:")
                     imgui.PushItemWidth(-1)
                     imgui.InputTextWithHint(u8"##scriptcardid", u8"Например: 51", scriptCardIdBuf, 16, imgui.InputTextFlags.CharsDecimal)
                     imgui.PopItemWidth()
-                    imgui.Spacing(); imgui.Separator(); imgui.Spacing(); imgui.Spacing()
+                    imgui.Spacing(); imgui.Separator(); imgui.Spacing()
 
-                    local btnW = (imgui.GetContentRegionAvail().x - 12) / 2
-                    if imgui.Button(u8"Добавить##scriptcardok", imgui.ImVec2(btnW, 38)) then
+                    local btnW = (imgui.GetContentRegionAvail().x - 10) / 2
+                    imgui.PushStyleColor(imgui.Col.Button, imgui.ImVec4(ac.x * 0.80, ac.y * 0.80, ac.z * 0.80, 0.96))
+                    if imgui.Button(fa.ICON_PLUS .. u8" Добавить##scriptcardok", imgui.ImVec2(btnW, 32)) then
                         local nm = ffi.string(scriptCardNameBuf)
                         local sid = ffi.string(scriptCardIdBuf)
                         if nm == "" then nm = u8"Без названия" end
@@ -18390,29 +19020,88 @@ local function renderTabScripts()
                             showScriptCardAdd = false
                         end
                     end
-                    imgui.SameLine(0, 12)
-                    if imgui.Button(u8"Отмена##scriptcardcancel", imgui.ImVec2(btnW, 38)) then
+                    imgui.PopStyleColor()
+                    imgui.SameLine(0, 10)
+                    if imgui.Button(u8"Отмена##scriptcardcancel", imgui.ImVec2(btnW, 32)) then
                         imgui.StrCopy(scriptCardNameBuf, "")
                         imgui.StrCopy(scriptCardIdBuf, "")
                         showScriptCardAdd = false
                     end
-                imgui.PopStyleColor()
-                if not closeAdd[0] then showScriptCardAdd = false end
                 imgui.End()
+                imgui.PopStyleColor()
+                imgui.PopStyleVar(2)
+            end
+
+            if confirmDeleteScriptIdx and scriptCards[confirmDeleteScriptIdx] then
+                local delSc = scriptCards[confirmDeleteScriptIdx]
+                imgui.SetNextWindowPos(imgui.ImVec2(0, 0), imgui.Cond.Always)
+                imgui.SetNextWindowSize(imgui.ImVec2(sw, sh), imgui.Cond.Always)
+                imgui.SetNextWindowBgAlpha(0.70)
+                imgui.PushStyleColor(imgui.Col.WindowBg, imgui.ImVec4(0, 0, 0, 1))
+                imgui.Begin("##modalDimBackdropDelScript", nil,
+                    imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoResize +
+                    imgui.WindowFlags.NoMove + imgui.WindowFlags.NoScrollbar + imgui.WindowFlags.NoSavedSettings)
+                imgui.End()
+                imgui.PopStyleColor()
+
+                imgui.SetNextWindowSize(imgui.ImVec2(360, 148), imgui.Cond.Always)
+                imgui.SetNextWindowPos(imgui.ImVec2(sw/2, sh/2), imgui.Cond.Always, imgui.ImVec2(0.5, 0.5))
+                imgui.SetNextWindowBgAlpha(0.98)
+                imgui.PushStyleVarFloat(imgui.StyleVar.WindowRounding, 10.0)
+                imgui.PushStyleColor(imgui.Col.Border, imgui.ImVec4(0.85, 0.25, 0.25, 0.65))
+                imgui.Begin("##confirmDelScriptWin", nil,
+                    imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoResize +
+                    imgui.WindowFlags.NoMove + imgui.WindowFlags.NoScrollbar + imgui.WindowFlags.NoSavedSettings)
+                    imgui.TextColored(imgui.ImVec4(0.95, 0.35, 0.35, 1.0), fa.ICON_TRASH .. u8"  Удаление скрипта")
+                    imgui.Separator(); imgui.Spacing()
+                    imgui.PushTextWrapPos(340)
+                    imgui.Text(u8("Удалить скрипт «") .. tostring(delSc.name or "") .. u8("» (#") .. tostring(delSc.id or "") .. u8(")?"))
+                    imgui.PopTextWrapPos()
+                    imgui.Spacing(); imgui.Separator(); imgui.Spacing()
+
+                    local bw2 = (imgui.GetContentRegionAvail().x - 10) * 0.5
+                    imgui.PushStyleColor(imgui.Col.Button, imgui.ImVec4(0.65, 0.16, 0.16, 0.95))
+                    if imgui.Button(fa.ICON_TRASH .. u8" Удалить##cdel_sc_ok", imgui.ImVec2(bw2, 30)) then
+                        table.remove(scriptCards, confirmDeleteScriptIdx)
+                        saveScriptCards()
+                        confirmDeleteScriptIdx = nil
+                    end
+                    imgui.PopStyleColor()
+                    imgui.SameLine(0, 10)
+                    if imgui.Button(u8"Отмена##cdel_sc_cn", imgui.ImVec2(bw2, 30)) then
+                        confirmDeleteScriptIdx = nil
+                    end
+                imgui.End()
+                imgui.PopStyleColor()
                 imgui.PopStyleVar()
             end
 
             if renameScriptCardIdx then
-                local closeRn = imgui.new.bool(true)
-                imgui.SetNextWindowSize(imgui.ImVec2(300, 120), imgui.Cond.Always)
+                imgui.SetNextWindowPos(imgui.ImVec2(0, 0), imgui.Cond.Always)
+                imgui.SetNextWindowSize(imgui.ImVec2(sw, sh), imgui.Cond.Always)
+                imgui.SetNextWindowBgAlpha(0.70)
+                imgui.PushStyleColor(imgui.Col.WindowBg, imgui.ImVec4(0, 0, 0, 1))
+                imgui.Begin("##modalDimBackdropRenScript", nil,
+                    imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoResize +
+                    imgui.WindowFlags.NoMove + imgui.WindowFlags.NoScrollbar + imgui.WindowFlags.NoSavedSettings)
+                imgui.End()
+                imgui.PopStyleColor()
+
+                imgui.SetNextWindowSize(imgui.ImVec2(340, 148), imgui.Cond.Always)
                 imgui.SetNextWindowPos(imgui.ImVec2(sw/2, sh/2), imgui.Cond.Always, imgui.ImVec2(0.5, 0.5))
-                imgui.PushStyleColor(imgui.Col.TitleBgActive, accentColorA(1.0))
-                imgui.Begin(u8"Переименовать скрипт##scriptcardrenwin", closeRn, imgui.WindowFlags.NoResize + imgui.WindowFlags.NoCollapse)
+                imgui.SetNextWindowBgAlpha(0.98)
+                imgui.PushStyleVarFloat(imgui.StyleVar.WindowRounding, 10.0)
+                imgui.PushStyleColor(imgui.Col.Border, imgui.ImVec4(ac.x, ac.y, ac.z, 0.55))
+                imgui.Begin(u8"##scriptcardrenwin", nil, imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoResize + imgui.WindowFlags.NoMove + imgui.WindowFlags.NoScrollbar + imgui.WindowFlags.NoSavedSettings)
+                    imgui.TextColored(ac, fa.ICON_PENCIL .. u8"  Переименовать скрипт")
+                    imgui.Separator(); imgui.Spacing()
                     imgui.PushItemWidth(-1)
-                    imgui.InputText(u8"##scriptcardrenamebuf", renameScriptCardBuf, 64)
+                    local enterRn = imgui.InputTextWithHint(u8"##scriptcardrenamebuf", u8"Новое название...", renameScriptCardBuf, 64, imgui.InputTextFlags.EnterReturnsTrue)
                     imgui.PopItemWidth()
                     imgui.Spacing(); imgui.Separator(); imgui.Spacing()
-                    if imgui.Button(u8"Сохранить##scriptcardrenok", imgui.ImVec2(130, 30)) then
+                    local bw2 = (imgui.GetContentRegionAvail().x - 10) * 0.5
+                    imgui.PushStyleColor(imgui.Col.Button, imgui.ImVec4(ac.x * 0.80, ac.y * 0.80, ac.z * 0.80, 0.96))
+                    if imgui.Button(fa.ICON_CHECK .. u8" Сохранить##scriptcardrenok", imgui.ImVec2(bw2, 30)) or enterRn then
                         local nm = ffi.string(renameScriptCardBuf)
                         if nm ~= "" and scriptCards[renameScriptCardIdx] then
                             scriptCards[renameScriptCardIdx].name = nm
@@ -18420,97 +19109,201 @@ local function renderTabScripts()
                         end
                         renameScriptCardIdx = nil
                     end
-                    imgui.SameLine(0, 8)
-                    if imgui.Button(u8"Отмена##scriptcardrencancel", imgui.ImVec2(130, 30)) then
+                    imgui.PopStyleColor()
+                    imgui.SameLine(0, 10)
+                    if imgui.Button(u8"Отмена##scriptcardrencancel", imgui.ImVec2(bw2, 30)) then
                         renameScriptCardIdx = nil
                     end
-                imgui.PopStyleColor()
-                if not closeRn[0] then renameScriptCardIdx = nil end
                 imgui.End()
+                imgui.PopStyleColor()
+                imgui.PopStyleVar()
             end
         else
-            -- Экран блоков конкретного скрипта
-            local viewId = scriptViewId -- фиксируем на весь этот кадр, чтобы "Назад" не обнулял на полпути рендера
-            if imgui.Button(fa.ICON_ARROW_LEFT .. u8"  Назад##scriptviewback", imgui.ImVec2(100, 26)) then
+            -- Экран блоков конкретного скрипта (редизайн в стиле карточек)
+            local viewId = scriptViewId
+            if imgui.Button(fa.ICON_ARROW_LEFT .. u8"  Назад##scriptviewback", imgui.ImVec2(95, 28)) then
                 scriptViewId = nil
                 viewId = nil
+                confirmDeleteBlockIdx = nil
+                blkInlineEditIdx = nil
             end
             if not viewId then
                 imgui.Unindent(10)
                 return
             end
-            imgui.SameLine()
+            imgui.SameLine(0, 10)
             local cardName = nil
             for _, c in ipairs(scriptCards) do if c.id == viewId then cardName = c.name end end
-            imgui.TextColored(accentColor(), "  " .. (cardName and (cardName .. " ") or "") .. u8"Скрипт #" .. viewId)
+            imgui.AlignTextToFramePadding()
+            imgui.TextColored(ac, (cardName and (cardName .. "  ") or "") .. u8"Скрипт #" .. tostring(viewId))
             imgui.SameLine(0, 10)
-            if imgui.Button(fa.ICON_CODE .. u8"  /scr " .. tostring(viewId) .. "##scrquickbtn", imgui.ImVec2(95, 26)) then
+            if imgui.Button(fa.ICON_CODE .. u8"  /scr " .. tostring(viewId) .. "##scrquickbtn", imgui.ImVec2(92, 28)) then
                 safeSendScr(viewId)
             end
-            imgui.SameLine(imgui.GetContentRegionAvail().x - 150)
-            if imgui.Button(fa.ICON_PLUS .. u8" Создать блок##scriptaddblock", imgui.ImVec2(150, 0)) then
+            imgui.SameLine(imgui.GetContentRegionAvail().x - 155)
+            imgui.PushStyleColor(imgui.Col.Button, imgui.ImVec4(ac.x * 0.80, ac.y * 0.80, ac.z * 0.80, 0.95))
+            if imgui.Button(fa.ICON_PLUS .. u8" Создать блок##scriptaddblock", imgui.ImVec2(155, 28)) then
                 showCreateBlock = true
                 createBlockSelected = "trigger"
             end
+            imgui.PopStyleColor()
             imgui.Spacing(); imgui.Separator(); imgui.Spacing()
 
             local blocks = scriptBlocks[scriptViewId] or {}
-            if #blocks == 0 then
-                imgui.Spacing()
-                imgui.TextColored(imgui.ImVec4(0.5, 0.5, 0.5, 1.0), u8"  Блоков нет. Нажмите «+ Создать блок» вверху.")
-            else
-                for i, b in ipairs(blocks) do
-                    local bt = nil
-                    for _, t in ipairs(blockTypes) do if t.id == b.type then bt = t end end
+            imgui.BeginChild("##sc_blocks_list", imgui.ImVec2(0, 0), false)
+                if #blocks == 0 then
+                    local ep = imgui.GetCursorScreenPos()
+                    local ew = imgui.GetContentRegionAvail().x
+                    local dlE = imgui.GetWindowDrawList()
+                    dlE:AddRectFilled(ep, imgui.ImVec2(ep.x + ew, ep.y + 74), 0xFF000000 + cardBgHex(), 8.0)
+                    dlE:AddRect(ep, imgui.ImVec2(ep.x + ew, ep.y + 74), 0x33FFFFFF, 8.0)
+                    imgui.SetCursorScreenPos(imgui.ImVec2(ep.x + 16, ep.y + 18))
+                    imgui.TextColored(ac, fa.ICON_CUBES .. u8"  В этом скрипте пока нет блоков")
+                    imgui.SetCursorScreenPos(imgui.ImVec2(ep.x + 16, ep.y + 40))
+                    imgui.TextDisabled(u8"Нажмите «+ Создать блок» справа вверху, чтобы добавить Триггер, Действие или Визуал.")
+                    imgui.Dummy(imgui.ImVec2(ew, 74))
+                else
+                    local dlB = imgui.GetWindowDrawList()
+                    for i, b in ipairs(blocks) do
+                        local bt = nil
+                        for _, t in ipairs(blockTypes) do if t.id == b.type then bt = t end end
+                        local bCol = bt and bt.color or imgui.ImVec4(0.7, 0.7, 0.7, 1.0)
+                        local bColU32 = imgui.GetColorU32Vec4(bCol)
+                        local rowW = imgui.GetContentRegionAvail().x - 4
+                        local rowH = 58
+                        local bp = imgui.GetCursorScreenPos()
 
-                    imgui.PushIDInt(i)
-                    imgui.Spacing()
-                    imgui.TextColored(bt and bt.color or imgui.ImVec4(1,1,1,1), "[" .. (bt and bt.name or b.type) .. "]")
-                    imgui.SameLine(0, 10)
+                        dlB:AddRectFilled(bp, imgui.ImVec2(bp.x + rowW, bp.y + rowH), 0xFF000000 + cardBgHex(), 8.0)
+                        dlB:AddRect(bp, imgui.ImVec2(bp.x + rowW, bp.y + rowH), 0x33FFFFFF, 8.0)
+                        dlB:AddRectFilled(imgui.ImVec2(bp.x + 1, bp.y + 8), imgui.ImVec2(bp.x + 5, bp.y + rowH - 8), bColU32, 2.0)
 
-                    if b.serverId then
-                        imgui.TextColored(accentColor(), "#" .. tostring(b.serverId))
-                    else
-                        imgui.TextColored(imgui.ImVec4(0.9, 0.45, 0.45, 1.0), u8"[ID не привязан]")
-                    end
-                    if imgui.IsItemHovered() then
-                        imgui.SetTooltip(u8"Кликните для изменения или привязки серверного ID (#)")
-                    end
-                    if imgui.IsItemClicked(0) and (b.type == "visual" or b.type == "trigger") then
-                        activePresetBlockIdx = i
-                        imgui.StrCopy(presetBlockIdBuf, b.serverId and tostring(b.serverId) or "")
-                        showBlockPresetsModal = true
-                    end
+                        imgui.PushIDInt(i)
+                        imgui.SetCursorScreenPos(imgui.ImVec2(bp.x + 14, bp.y + 10))
+                        local iconB = (b.type == "trigger") and fa.ICON_BOLT or ((b.type == "action") and fa.ICON_COGS or fa.ICON_EYE)
+                        imgui.TextColored(bCol, iconB .. "  " .. (bt and bt.name or b.type))
 
-                    imgui.SameLine(0, 12)
-                    imgui.TextColored(imgui.ImVec4(0.55, 0.55, 0.55, 1.0), os.date("%d.%m.%Y %H:%M", b.date or 0))
-
-                    local availW = imgui.GetContentRegionAvail().x
-                    if b.type == "visual" or b.type == "trigger" then
-                        imgui.SameLine(availW - 195)
-                        local btnIcon = (b.type == "visual") and fa.ICON_EYE or fa.ICON_BOLT
-                        if imgui.Button(btnIcon .. u8"  Настроить##scblockpreset", imgui.ImVec2(105, 24)) then
-                            activePresetBlockIdx = i
-                            imgui.StrCopy(presetBlockIdBuf, b.serverId and tostring(b.serverId) or "")
-                            showBlockPresetsModal = true
+                        blkInlineEditBuf = blkInlineEditBuf or imgui.new.char[16]("")
+                        imgui.SameLine(0, 12)
+                        if blkInlineEditIdx == i then
+                            imgui.SetNextItemWidth(90)
+                            local enterId = imgui.InputTextWithHint("##blk_id_inp", u8"ID...", blkInlineEditBuf, 16, imgui.InputTextFlags.CharsDecimal + imgui.InputTextFlags.EnterReturnsTrue)
+                            imgui.SameLine(0, 4)
+                            if imgui.SmallButton(fa.ICON_CHECK .. "##blk_id_ok") or enterId then
+                                local nId = tonumber(ffi.string(blkInlineEditBuf))
+                                b.serverId = (nId and nId > 0) and nId or nil
+                                scriptBlocks[scriptViewId] = blocks
+                                saveScriptBlocks()
+                                blkInlineEditIdx = nil
+                            end
+                            imgui.SameLine(0, 4)
+                            if imgui.SmallButton(fa.ICON_TIMES .. "##blk_id_cn") then
+                                blkInlineEditIdx = nil
+                            end
+                        else
+                            if b.serverId then
+                                imgui.TextColored(ac, "#" .. tostring(b.serverId))
+                            else
+                                imgui.TextColored(imgui.ImVec4(0.90, 0.45, 0.45, 1.0), u8"[ID не привязан]")
+                            end
+                            if imgui.IsItemHovered() then
+                                imgui.SetTooltip(u8"Кликните, чтобы ввести серверный ID блока")
+                            end
+                            if imgui.IsItemClicked(0) then
+                                blkInlineEditIdx = i
+                                imgui.StrCopy(blkInlineEditBuf, b.serverId and tostring(b.serverId) or "")
+                            end
                         end
-                        imgui.SameLine(availW - 85)
-                    else
-                        imgui.SameLine(availW - 85)
-                    end
 
-                    if imgui.Button(fa.ICON_TRASH .. u8"  Удалить##scblockdel", imgui.ImVec2(85, 24)) then
-                        table.remove(blocks, i)
+                        imgui.SetCursorScreenPos(imgui.ImVec2(bp.x + 14, bp.y + 32))
+                        imgui.TextDisabled(u8("Создан: " .. os.date("%d.%m.%Y %H:%M", b.date or 0) .. "  |  Код: " .. tostring(b.type)))
+
+                        local btnY = bp.y + 15
+                        local curBtnX = bp.x + rowW - 96
+                        if b.serverId then
+                            curBtnX = curBtnX - 96
+                            imgui.SetCursorScreenPos(imgui.ImVec2(curBtnX, btnY))
+                            imgui.PushStyleColor(imgui.Col.Button, uiBtnCol)
+                            if imgui.Button(fa.ICON_PENCIL .. u8" /blockcp##scblockcp", imgui.ImVec2(90, 28)) then
+                                sampSendChat("/blockcp " .. tostring(b.serverId))
+                                winOpen[0] = false
+                                sampSetCursorMode(0)
+                            end
+                            imgui.PopStyleColor()
+                            if imgui.IsItemHovered() then imgui.SetTooltip(u8"Редактировать блок на сервере (/blockcp " .. tostring(b.serverId) .. ")") end
+                        end
+                        if b.type == "visual" or b.type == "trigger" then
+                            curBtnX = curBtnX - 112
+                            imgui.SetCursorScreenPos(imgui.ImVec2(curBtnX, btnY))
+                            local btnIcon = (b.type == "visual") and fa.ICON_EYE or fa.ICON_BOLT
+                            imgui.PushStyleColor(imgui.Col.Button, uiBtnCol)
+                            if imgui.Button(btnIcon .. u8" Настроить##scblockpreset", imgui.ImVec2(106, 28)) then
+                                activePresetBlockIdx = i
+                                imgui.StrCopy(presetBlockIdBuf, b.serverId and tostring(b.serverId) or "")
+                                showBlockPresetsModal = true
+                            end
+                            imgui.PopStyleColor()
+                        end
+                        imgui.SetCursorScreenPos(imgui.ImVec2(bp.x + rowW - 96, btnY))
+
+                        imgui.PushStyleColor(imgui.Col.Button, imgui.ImVec4(0.55, 0.16, 0.16, 0.90))
+                        if imgui.Button(fa.ICON_TRASH .. u8" Удалить##scblockdel", imgui.ImVec2(86, 28)) then
+                            confirmDeleteBlockIdx = i
+                        end
+                        imgui.PopStyleColor()
+
+                        imgui.SetCursorScreenPos(imgui.ImVec2(bp.x, bp.y + rowH + 8))
+                        imgui.PopID()
+                    end
+                end
+            imgui.EndChild()
+
+            if confirmDeleteBlockIdx and blocks[confirmDeleteBlockIdx] then
+                local delB = blocks[confirmDeleteBlockIdx]
+                local delBt = nil
+                for _, t in ipairs(blockTypes) do if t.id == delB.type then delBt = t end end
+
+                imgui.SetNextWindowPos(imgui.ImVec2(0, 0), imgui.Cond.Always)
+                imgui.SetNextWindowSize(imgui.ImVec2(sw, sh), imgui.Cond.Always)
+                imgui.SetNextWindowBgAlpha(0.70)
+                imgui.PushStyleColor(imgui.Col.WindowBg, imgui.ImVec4(0, 0, 0, 1))
+                imgui.Begin("##modalDimBackdropDelBlock", nil,
+                    imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoResize +
+                    imgui.WindowFlags.NoMove + imgui.WindowFlags.NoScrollbar + imgui.WindowFlags.NoSavedSettings)
+                imgui.End()
+                imgui.PopStyleColor()
+
+                imgui.SetNextWindowSize(imgui.ImVec2(360, 148), imgui.Cond.Always)
+                imgui.SetNextWindowPos(imgui.ImVec2(sw/2, sh/2), imgui.Cond.Always, imgui.ImVec2(0.5, 0.5))
+                imgui.SetNextWindowBgAlpha(0.98)
+                imgui.PushStyleVarFloat(imgui.StyleVar.WindowRounding, 10.0)
+                imgui.PushStyleColor(imgui.Col.Border, imgui.ImVec4(0.85, 0.25, 0.25, 0.65))
+                imgui.Begin("##confirmDelBlockWin", nil,
+                    imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoResize +
+                    imgui.WindowFlags.NoMove + imgui.WindowFlags.NoScrollbar + imgui.WindowFlags.NoSavedSettings)
+                    imgui.TextColored(imgui.ImVec4(0.95, 0.35, 0.35, 1.0), fa.ICON_TRASH .. u8"  Удаление ивент блока")
+                    imgui.Separator(); imgui.Spacing()
+                    local idTxt = delB.serverId and ("#" .. tostring(delB.serverId)) or u8"без ID"
+                    imgui.PushTextWrapPos(340)
+                    imgui.Text(u8("Удалить блок «") .. (delBt and delBt.name or tostring(delB.type)) .. u8("» (") .. idTxt .. u8(") из списка?"))
+                    imgui.PopTextWrapPos()
+                    imgui.Spacing(); imgui.Separator(); imgui.Spacing()
+
+                    local bw2 = (imgui.GetContentRegionAvail().x - 10) * 0.5
+                    imgui.PushStyleColor(imgui.Col.Button, imgui.ImVec4(0.65, 0.16, 0.16, 0.95))
+                    if imgui.Button(fa.ICON_TRASH .. u8" Удалить##cdel_ok", imgui.ImVec2(bw2, 30)) then
+                        table.remove(blocks, confirmDeleteBlockIdx)
                         scriptBlocks[scriptViewId] = blocks
                         saveScriptBlocks()
-                        imgui.PopID()
-                        break
+                        confirmDeleteBlockIdx = nil
                     end
-
-                    imgui.Spacing()
-                    imgui.Separator()
-                    imgui.PopID()
-                end
+                    imgui.PopStyleColor()
+                    imgui.SameLine(0, 10)
+                    if imgui.Button(u8"Отмена##cdel_cn", imgui.ImVec2(bw2, 30)) then
+                        confirmDeleteBlockIdx = nil
+                    end
+                imgui.End()
+                imgui.PopStyleColor()
+                imgui.PopStyleVar()
             end
         end
 
@@ -19020,28 +19813,90 @@ local function renderTabScripts()
         end
 
         if showCreateBlock then
-            local closeBlk = imgui.new.bool(true)
-            imgui.SetNextWindowSize(imgui.ImVec2(360, 190), imgui.Cond.Always)
-            imgui.SetNextWindowPos(imgui.ImVec2(sw/2, sh/2), imgui.Cond.Always, imgui.ImVec2(0.5, 0.5))
-            imgui.PushStyleColor(imgui.Col.TitleBgActive, accentColorA(1.0))
-            imgui.Begin(u8"Создание ивент блока##createblockwin", closeBlk, imgui.WindowFlags.NoResize + imgui.WindowFlags.NoCollapse)
-                imgui.TextColored(imgui.ImVec4(0.55,0.55,0.55,1.0), u8"Название типа ивент блока")
-                imgui.SameLine(220)
-                imgui.TextColored(imgui.ImVec4(0.55,0.55,0.55,1.0), u8"Код блока")
-                imgui.Separator()
-                for _, t in ipairs(blockTypes) do
-                    local isSel = (createBlockSelected == t.id)
-                    if isSel then imgui.PushStyleColor(imgui.Col.Header, accentColorA(0.55)) end
-                    if imgui.Selectable(t.name .. "##blocktype_" .. t.id, isSel, imgui.SelectableFlags.SpanAllColumns) then
-                        createBlockSelected = t.id
+            blockIconCache = blockIconCache or {}
+            local function getBlockTypeIcon(bid)
+                if blockIconCache[bid] ~= nil then return blockIconCache[bid] or nil end
+                local p = ROOT .. "\\config\\Trinity Mapper Tools Config\\block_icons\\" .. bid .. ".png"
+                if doesFileExist(p) then
+                    local ok, tx = pcall(imgui.CreateTextureFromFile, p)
+                    if ok and tx then
+                        blockIconCache[bid] = tx
+                        return tx
                     end
-                    if isSel then imgui.PopStyleColor() end
-                    imgui.SameLine(220)
-                    imgui.TextColored(t.color, t.code)
                 end
-                imgui.Spacing(); imgui.Separator(); imgui.Spacing()
+                blockIconCache[bid] = false
+                return nil
+            end
 
-                if imgui.Button(u8"Создать##createblockok", imgui.ImVec2(150, 32)) then
+            -- 1. Затемнение фона
+            imgui.SetNextWindowPos(imgui.ImVec2(0, 0), imgui.Cond.Always)
+            imgui.SetNextWindowSize(imgui.ImVec2(sw, sh), imgui.Cond.Always)
+            imgui.SetNextWindowBgAlpha(0.72)
+            imgui.PushStyleColor(imgui.Col.WindowBg, imgui.ImVec4(0, 0, 0, 1))
+            imgui.Begin("##modalDimBackdropCreateBlock", nil,
+                imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoResize +
+                imgui.WindowFlags.NoMove + imgui.WindowFlags.NoScrollbar + imgui.WindowFlags.NoSavedSettings)
+            imgui.End()
+            imgui.PopStyleColor()
+
+            -- 2. Окно с 3 средними карточками-картинками (без крестика)
+            local mw, mh = 470, 258
+            imgui.SetNextWindowSize(imgui.ImVec2(mw, mh), imgui.Cond.Always)
+            imgui.SetNextWindowPos(imgui.ImVec2(sw/2, sh/2), imgui.Cond.Always, imgui.ImVec2(0.5, 0.5))
+            imgui.SetNextWindowBgAlpha(0.98)
+            imgui.PushStyleVarFloat(imgui.StyleVar.WindowRounding, 10.0)
+            imgui.PushStyleColor(imgui.Col.Border, imgui.ImVec4(ac.x, ac.y, ac.z, 0.55))
+            imgui.Begin(u8"##createblockwin", nil, imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoResize + imgui.WindowFlags.NoMove + imgui.WindowFlags.NoScrollbar + imgui.WindowFlags.NoSavedSettings)
+                imgui.TextColored(ac, fa.ICON_CUBES .. u8"  Создание ивент блока")
+                imgui.SameLine(mw - 185)
+                imgui.TextDisabled(u8"Выберите тип блока")
+                imgui.Separator(); imgui.Spacing()
+
+                local cw3 = math.floor((imgui.GetContentRegionAvail().x - 20) / 3)
+                local ch3 = 148
+                local dlC = imgui.GetWindowDrawList()
+                for bi, t in ipairs(blockTypes) do
+                    if bi > 1 then imgui.SameLine(0, 10) end
+                    imgui.BeginGroup()
+                        local cp = imgui.GetCursorScreenPos()
+                        local isSel = (createBlockSelected == t.id)
+                        local clicked = imgui.InvisibleButton("##blk_card_" .. t.id, imgui.ImVec2(cw3, ch3))
+                        local hov = imgui.IsItemHovered()
+                        if clicked then createBlockSelected = t.id end
+
+                        local bgC = isSel and imgui.GetColorU32Vec4(imgui.ImVec4(t.color.x, t.color.y, t.color.z, 0.22))
+                            or (hov and 0x20FFFFFF or 0xFF000000 + cardBgHex())
+                        local bdC = isSel and imgui.GetColorU32Vec4(t.color)
+                            or (hov and 0x55FFFFFF or 0x22FFFFFF)
+                        dlC:AddRectFilled(cp, imgui.ImVec2(cp.x + cw3, cp.y + ch3), bgC, 8.0)
+                        dlC:AddRect(cp, imgui.ImVec2(cp.x + cw3, cp.y + ch3), bdC, 8.0, 15, isSel and 2.0 or 1.0)
+
+                        local imgSize = 82
+                        local ix = cp.x + math.floor((cw3 - imgSize) * 0.5)
+                        local iy = cp.y + 12
+                        local bTex = getBlockTypeIcon(t.id)
+                        if bTex then
+                            dlC:AddImage(bTex, imgui.ImVec2(ix, iy), imgui.ImVec2(ix + imgSize, iy + imgSize))
+                        else
+                            dlC:AddRectFilled(imgui.ImVec2(ix, iy), imgui.ImVec2(ix + imgSize, iy + imgSize), 0x22FFFFFF, 8.0)
+                            local fIcon = (t.id == "trigger") and fa.ICON_BOLT or ((t.id == "action") and fa.ICON_COGS or fa.ICON_EYE)
+                            imgui.SetWindowFontScale(1.6)
+                            local isz = imgui.CalcTextSize(fIcon)
+                            dlC:AddText(imgui.ImVec2(ix + (imgSize - isz.x) * 0.5, iy + (imgSize - isz.y) * 0.5), imgui.GetColorU32Vec4(t.color), fIcon)
+                            imgui.SetWindowFontScale(1.0)
+                        end
+
+                        local lblSz = imgui.CalcTextSize(t.name)
+                        dlC:AddText(imgui.ImVec2(cp.x + (cw3 - lblSz.x) * 0.5, cp.y + 104), isSel and 0xFFFFFFFF or 0xFFD8DEE9, t.name)
+                        local codeSz = imgui.CalcTextSize(t.code)
+                        dlC:AddText(imgui.ImVec2(cp.x + (cw3 - codeSz.x) * 0.5, cp.y + 123), imgui.GetColorU32Vec4(t.color), t.code)
+                    imgui.EndGroup()
+                end
+
+                imgui.Spacing(); imgui.Separator(); imgui.Spacing()
+                local bW = (imgui.GetContentRegionAvail().x - 10) * 0.5
+                imgui.PushStyleColor(imgui.Col.Button, imgui.ImVec4(ac.x * 0.80, ac.y * 0.80, ac.z * 0.80, 0.96))
+                if imgui.Button(fa.ICON_CHECK .. u8" Создать##createblockok", imgui.ImVec2(bW, 32)) then
                     sampSendChat("/createblock " .. createBlockSelected)
                     local blocks = scriptBlocks[scriptViewId] or {}
                     table.insert(blocks, {type = createBlockSelected, date = os.time()})
@@ -19050,96 +19905,197 @@ local function renderTabScripts()
                     pendingNewBlockScriptId = scriptViewId
                     showCreateBlock = false
                 end
-                imgui.SameLine(0, 8)
-                if imgui.Button(u8"Выход##createblockcancel", imgui.ImVec2(150, 32)) then
+                imgui.PopStyleColor()
+                imgui.SameLine(0, 10)
+                if imgui.Button(u8"Отмена##createblockcancel", imgui.ImVec2(bW, 32)) then
                     showCreateBlock = false
                 end
-            imgui.PopStyleColor()
-            if not closeBlk[0] then showCreateBlock = false end
             imgui.End()
+            imgui.PopStyleColor()
+            imgui.PopStyleVar()
         end
 
         imgui.Unindent(10)
         return
     end
 
-    imgui.SameLine(imgui.GetContentRegionAvail().x - 110)
-    if imgui.Button(u8"+ \xc4\xee\xe1\xe0\xe2\xe8\xf2\xfc##scadd", imgui.ImVec2(100, 22)) then showScriptAdd = true end
-    imgui.Spacing()
-    imgui.PushItemWidth(-1)
-    imgui.InputTextWithHint(u8"##scsearch", u8"Поиск...", scriptSearchBuf, 128)
+    imgui.PushItemWidth(math.max(140, W - 125))
+    imgui.InputTextWithHint(u8"##scsearch", u8"Поиск избранного скрипта по названию или ID...", scriptSearchBuf, 128)
     imgui.PopItemWidth()
+    imgui.SameLine(0, 8)
+    if imgui.Button(fa.ICON_PLUS .. u8" Добавить##scadd", imgui.ImVec2(-1, 0)) then showScriptAdd = true end
     imgui.Spacing()
-    if imgui.Button(u8"Все##sc0", imgui.ImVec2(60,24)) then activeScriptTab=0 end
-    imgui.SameLine()
-    local sci = 1
-    for catName, _ in pairs(scriptCategories) do
-        if imgui.Button(catName.."##scat_"..sci, imgui.ImVec2(100,24)) then activeScriptTab=sci end
-        if imgui.IsItemClicked(1) then ctxScript=catName; ctxScriptPos={x=imgui.GetMousePos().x, y=imgui.GetMousePos().y} end
-        imgui.SameLine(); sci=sci+1
+
+    local catNames = {}
+    for cn, _ in pairs(scriptCategories) do catNames[#catNames + 1] = cn end
+    table.sort(catNames, function(a, b) return a:lower() < b:lower() end)
+
+    local function countScInCat(catName)
+        local cd = scriptCategories[catName]
+        if not cd then return 0 end
+        local c = 0
+        for idxStr, flag in pairs(cd) do
+            if flag and scripts[tonumber(idxStr)] then c = c + 1 end
+        end
+        return c
     end
-    imgui.Spacing(); imgui.Separator(); imgui.Spacing()
 
-    local CARD_W = 220
-    local CARD_H = 80
-    local PAD    = 10
-    local cols   = math.max(1, math.floor((W + PAD) / (CARD_W + PAD)))
-    local col    = 0
+    local leftW = 216
+    imgui.PushStyleVarFloat(imgui.StyleVar.ChildRounding, 6.0)
+    imgui.PushStyleVarVec2(imgui.StyleVar.WindowPadding, imgui.ImVec2(8, 8))
+    imgui.PushStyleColor(imgui.Col.ChildBg, imgui.ImVec4(cardBg.x * 0.78, cardBg.y * 0.78, cardBg.z * 0.78, 0.90))
+    imgui.PushStyleColor(imgui.Col.Border, imgui.ImVec4(ac.x, ac.y, ac.z, 0.22))
+    imgui.BeginChild("##sc_cat_sidebar", imgui.ImVec2(leftW, 0), true)
+    imgui.PopStyleColor(2)
+    imgui.PopStyleVar(2)
 
-    imgui.BeginChild(u8"##scriptslist", imgui.ImVec2(0,0), false)
-    local q = ffi.string(scriptSearchBuf):lower()
-    for i, s in ipairs(scripts) do
-        local show = activeScriptTab == 0
-        if not show then
-            local ci2 = 1
-            for cn, cd in pairs(scriptCategories) do
-                if ci2 == activeScriptTab and cd[tostring(i)] then show=true end
-                ci2=ci2+1
+        local sbW = imgui.GetContentRegionAvail().x
+        local dlS = imgui.GetWindowDrawList()
+
+        if sidebarScriptCatCreate then
+            imgui.PushItemWidth(sbW)
+            local enterPressed = imgui.InputTextWithHint(u8"##sb_newsccat", u8"Название категории...", scriptCatNameBuf, 64, imgui.InputTextFlags.EnterReturnsTrue)
+            imgui.PopItemWidth()
+            local bw2 = math.floor((sbW - 6) * 0.5)
+            local saveClicked = imgui.Button(u8"Создать##sb_sc_ok", imgui.ImVec2(bw2, 24))
+            imgui.SameLine(0, 6)
+            if imgui.Button(u8"Отмена##sb_sc_cn", imgui.ImVec2(bw2, 24)) then
+                sidebarScriptCatCreate = false
+                imgui.StrCopy(scriptCatNameBuf, "")
+            end
+            if enterPressed or saveClicked then
+                local cn = ffi.string(scriptCatNameBuf):gsub("^%s*(.-)%s*$", "%1")
+                if cn ~= "" then
+                    if not scriptCategories[cn] then scriptCategories[cn] = {} end
+                    saveScriptCategories()
+                end
+                imgui.StrCopy(scriptCatNameBuf, "")
+                sidebarScriptCatCreate = false
+            end
+        else
+            imgui.PushStyleColor(imgui.Col.Button, uiBtnCol)
+            if imgui.Button(fa.ICON_PLUS .. u8"  Создать категорию##sb_sc_add", imgui.ImVec2(sbW, 28)) then
+                sidebarScriptCatCreate = true
+                imgui.StrCopy(scriptCatNameBuf, "")
+            end
+            imgui.PopStyleColor()
+        end
+
+        imgui.Spacing(); imgui.Separator(); imgui.Spacing()
+
+        local function renderScCatItem(catIdx, catTitle, countVal, rawCatName)
+            local isSel = (activeScriptTab == catIdx)
+            local itemH = 34
+            local cp = imgui.GetCursorScreenPos()
+            local clicked = imgui.InvisibleButton("##scat_sb_" .. tostring(catIdx) .. "_" .. catTitle, imgui.ImVec2(sbW, itemH))
+            local hov = imgui.IsItemHovered()
+            local rclicked = rawCatName and imgui.IsItemClicked(1)
+            if clicked then activeScriptTab = catIdx end
+            if rclicked then ctxScript = rawCatName; ctxScriptPos = { x = imgui.GetMousePos().x, y = imgui.GetMousePos().y } end
+
+            local bgC = isSel and imgui.GetColorU32Vec4(imgui.ImVec4(ac.x, ac.y, ac.z, 0.22))
+                or (hov and 0x20FFFFFF or imgui.GetColorU32Vec4(imgui.ImVec4(cardBg.x, cardBg.y, cardBg.z, 0.70)))
+            local bdC = isSel and acU32 or (hov and imgui.GetColorU32Vec4(imgui.ImVec4(ac.x, ac.y, ac.z, 0.45)) or 0x1AFFFFFF)
+            dlS:AddRectFilled(cp, imgui.ImVec2(cp.x + sbW, cp.y + itemH), bgC, 6.0)
+            dlS:AddRect(cp, imgui.ImVec2(cp.x + sbW, cp.y + itemH), bdC, 6.0)
+            if isSel then
+                dlS:AddRectFilled(imgui.ImVec2(cp.x + 1, cp.y + 6), imgui.ImVec2(cp.x + 4, cp.y + itemH - 6), acU32, 2.0)
+            end
+
+            local cntStr = tostring(countVal)
+            local cntSz = imgui.CalcTextSize(cntStr)
+            local pw = math.max(22, cntSz.x + 10)
+            dlS:AddRectFilled(imgui.ImVec2(cp.x + sbW - pw - 6, cp.y + 8), imgui.ImVec2(cp.x + sbW - 6, cp.y + 26),
+                isSel and imgui.GetColorU32Vec4(imgui.ImVec4(ac.x, ac.y, ac.z, 0.30)) or 0x22FFFFFF, 9.0)
+            dlS:AddText(imgui.ImVec2(cp.x + sbW - pw - 6 + (pw - cntSz.x) * 0.5, cp.y + 10), 0xFFFFFFFF, cntStr)
+
+            local lblX = cp.x + 10
+            dlS:PushClipRect(imgui.ImVec2(lblX, cp.y), imgui.ImVec2(cp.x + sbW - pw - 10, cp.y + itemH), true)
+            dlS:AddText(imgui.ImVec2(lblX, cp.y + 10), isSel and acU32 or 0xFFEAEAEA, catTitle)
+            dlS:PopClipRect()
+        end
+
+        renderScCatItem(0, fa.ICON_CODE .. u8"  Все скрипты", #scripts, nil)
+        if #catNames > 0 then
+            imgui.Dummy(imgui.ImVec2(0, 2))
+            for idx, cn in ipairs(catNames) do
+                renderScCatItem(idx, fa.ICON_FOLDER .. "  " .. safeU8(cn), countScInCat(cn), cn)
+            end
+        else
+            imgui.Spacing()
+            imgui.PushTextWrapPos(sbW - 4)
+            imgui.TextDisabled(u8"Категорий пока нет. Нажмите кнопку выше, чтобы создать.")
+            imgui.PopTextWrapPos()
+        end
+    imgui.EndChild()
+
+    imgui.SameLine(0, 10)
+
+    imgui.BeginChild(u8"##scriptslist", imgui.ImVec2(0, 0), false)
+        local rightW = imgui.GetContentRegionAvail().x
+        local PAD = 10
+        local cols = math.max(1, math.floor((rightW + PAD) / (250 + PAD)))
+        local CARD_W = math.floor((rightW - PAD * (cols - 1) - 6) / cols)
+        local CARD_H = 84
+        local col = 0
+
+        local selectedCatName = (activeScriptTab > 0) and catNames[activeScriptTab] or nil
+        if activeScriptTab > 0 and not selectedCatName then activeScriptTab = 0 end
+
+        local q = ffi.string(scriptSearchBuf):lower()
+        local shownCount = 0
+
+        for i, s in ipairs(scripts) do
+            local show = (selectedCatName == nil) or (scriptCategories[selectedCatName] and scriptCategories[selectedCatName][tostring(i)])
+            if show and q ~= "" and not s.name:lower():find(q, 1, true) and not tostring(s.id):find(q, 1, true) then show = false end
+            if show then
+                shownCount = shownCount + 1
+                if col > 0 then imgui.SameLine(0, PAD) end
+                imgui.BeginGroup()
+                    local p = imgui.GetCursorScreenPos()
+                    local dl = imgui.GetWindowDrawList()
+                    dl:AddRectFilled(p, imgui.ImVec2(p.x + CARD_W, p.y + CARD_H), 0xFF000000 + cardBgHex(), 8)
+                    dl:AddRect(p, imgui.ImVec2(p.x + CARD_W, p.y + CARD_H), 0x55000000 + accentColorHex(), 8)
+
+                    imgui.InvisibleButton("##sccard_" .. i, imgui.ImVec2(CARD_W, CARD_H))
+                    local sclicked  = imgui.IsItemClicked(0)
+                    local srclicked = imgui.IsItemClicked(1)
+                    if imgui.IsItemHovered() then
+                        dl:AddRectFilled(p, imgui.ImVec2(p.x + CARD_W, p.y + CARD_H), 0x18FFFFFF, 8)
+                    end
+
+                    imgui.SetCursorScreenPos(imgui.ImVec2(p.x + 12, p.y + 10))
+                    imgui.TextColored(ac, fa.ICON_CODE)
+                    imgui.SameLine(0, 8)
+                    imgui.PushTextWrapPos(p.x + CARD_W - 10)
+                    imgui.TextColored(imgui.ImVec4(1.0, 1.0, 1.0, 1.0), safeU8(s.name))
+                    imgui.PopTextWrapPos()
+
+                    imgui.SetCursorScreenPos(imgui.ImVec2(p.x + 12, p.y + 34))
+                    imgui.TextColored(imgui.ImVec4(0.55, 0.55, 0.60, 1.0), u8"ID: " .. tostring(s.id))
+
+                    imgui.SetCursorScreenPos(imgui.ImVec2(p.x + 12, p.y + 56))
+                    if s.note and s.note ~= "" then
+                        imgui.TextColored(imgui.ImVec4(0.55, 0.75, 0.55, 1.0), fa.ICON_COMMENT .. " " .. safeU8(s.note))
+                    else
+                        imgui.TextColored(imgui.ImVec4(0.45, 0.45, 0.45, 1.0), u8"ЛКМ - /scr | ПКМ - меню")
+                    end
+
+                    if sclicked then safeSendScr(s.id) end
+                    if srclicked then ctxScript = i; ctxScriptPos = { x = imgui.GetMousePos().x, y = imgui.GetMousePos().y } end
+                imgui.EndGroup()
+                col = col + 1
+                if col >= cols then col = 0; imgui.Spacing() end
             end
         end
-        if q ~= "" and not s.name:lower():find(q,1,true) and not tostring(s.id):find(q,1,true) then show=false end
-        if not show then goto continue_sc end
 
-        if col > 0 then imgui.SameLine(0, PAD) end
-        imgui.BeginGroup()
-            local p = imgui.GetCursorScreenPos()
-            imgui.GetWindowDrawList():AddRectFilled(
-                imgui.ImVec2(p.x, p.y), imgui.ImVec2(p.x+CARD_W, p.y+CARD_H), 0xFF1E1E1E, 8)
-            imgui.GetWindowDrawList():AddRect(
-                imgui.ImVec2(p.x, p.y), imgui.ImVec2(p.x+CARD_W, p.y+CARD_H), 0x55E07200, 8)
-            imgui.InvisibleButton("##sccard_"..i, imgui.ImVec2(CARD_W, CARD_H))
-            local sclicked  = imgui.IsItemClicked(0)
-            local srclicked = imgui.IsItemClicked(1)
-            local shovered  = imgui.IsItemHovered()
-            if shovered then
-                imgui.GetWindowDrawList():AddRectFilled(
-                    imgui.ImVec2(p.x,p.y), imgui.ImVec2(p.x+CARD_W,p.y+CARD_H), 0x15E07200, 8)
-            end
-            imgui.SetCursorScreenPos(imgui.ImVec2(p.x+10, p.y+10))
-            imgui.TextColored(imgui.GetStyle().Colors[imgui.Col.ButtonActive], fa.ICON_CODE)
-            imgui.SameLine()
-            imgui.TextColored(imgui.ImVec4(1.0,1.0,1.0,1.0), s.name)
-            imgui.SetCursorScreenPos(imgui.ImVec2(p.x+10, p.y+30))
-            imgui.TextColored(imgui.ImVec4(0.55,0.55,0.55,1.0), u8"ID: "..tostring(s.id))
-            imgui.SetCursorScreenPos(imgui.ImVec2(p.x+10, p.y+50))
-            if s.note and s.note ~= "" then
-                imgui.TextColored(imgui.ImVec4(0.55,0.75,0.55,1.0), fa.ICON_COMMENT.." "..s.note)
-            else
-                imgui.TextColored(imgui.ImVec4(0.45,0.45,0.45,1.0), u8"ЛКМ — /scr | ПКМ — меню")
-            end
-            if sclicked then
-                safeSendScr(s.id)
-            end
-            if srclicked then ctxScript=i; ctxScriptPos={x=imgui.GetMousePos().x, y=imgui.GetMousePos().y} end
-        imgui.EndGroup()
-        col = col+1
-        if col >= cols then col=0; imgui.Spacing() end
-        ::continue_sc::
-    end
-    if #scripts == 0 then
-        imgui.Spacing()
-        imgui.TextColored(imgui.ImVec4(0.5,0.5,0.5,1.0), u8"  Скриптов нет. Нажмите '+ Добавить'.")
-    end
+        if #scripts == 0 then
+            imgui.Spacing()
+            imgui.TextColored(imgui.ImVec4(0.55, 0.55, 0.58, 1.0), u8"Скриптов нет. Нажмите '+ Добавить'.")
+        elseif shownCount == 0 then
+            imgui.Spacing()
+            imgui.TextColored(imgui.ImVec4(0.55, 0.55, 0.58, 1.0), u8"В этой категории скриптов не найдено.")
+        end
     imgui.EndChild()
 
     -- ПКМ скрипта
@@ -20419,6 +21375,7 @@ local function renderTabSettings()
             {u8"/batchtex",             u8"/batchtex", u8"Пакетная замена текстур",     u8"Массовая замена текстур у объектов в радиусе, группе или по всей карте."},
             {u8"/drop (/dropo)",        u8"/drop",     u8"Приземлить на поверхность",   u8"Автоматически опускает выбранный объект ровно на коллизию земли или пола."},
             {u8"/tmt (/TMT)",           u8"/tmt",      u8"Главное меню TMT",            u8"Открывает или закрывает главное окно Trinity Mapper Tools."},
+            {u8"/meditor",              u8"/meditor",  u8"Живой редактор мира",         u8"Открывает свободный 3D-редактор прямо в мире с левой панелью объектов и 3D-призраком под курсором."},
             {u8"/swap (/swapmodel)",    u8"/swap ",    u8"Замена модели объекта",       u8"Использование: /swap [ID объекта] [новая модель] или /swap [новая модель] (для объекта в фокусе/сканере). Сохраняет координаты, поворот и текстуры."},
             {u8"/prefab [имя/ID]",      u8"/prefab",   u8"Менеджер префабов",           u8"Открыть список префабов или сразу запустить 3D Ghost спавн постройки."},
             {u8"/eblock",               u8"/eblock",   u8"Автонастройка Event Block",   u8"Открывает авто-конфигуратор ивент-блоков (доп. команды: /eblockpassword, /blockdelete, /eblockmove, /eblockstop)."},
@@ -21794,6 +22751,417 @@ end
 prefabSearchBuf = prefabSearchBuf or imgui.new.char[64]()
 prefabFilterType = prefabFilterType or 0 -- 0: Все, 1: Захваченные, 2: Макросы
 
+-- ============================================================================
+-- ЛОКАЛЬНЫЙ ПРОЦЕДУРНЫЙ ГЕНЕРАТОР ПОСТРОЕК (ПРЕФАБОВ) С 3D-ПРЕДПРОСМОТРОМ
+-- ============================================================================
+pgPromptBuf    = imgui.new.char[192]("")
+pgTemplateIdx  = imgui.new.int(1) -- 1: Комната, 2: Забор, 3: Блокпост, 4: Парковка, 5: Аллея, 6: Сцена/Подиум
+pgWidth        = imgui.new.int(2) -- секции по X / кол-во
+pgLength       = imgui.new.int(2) -- секции по Y
+pgFloors       = imgui.new.int(1) -- этажи (для комнаты)
+pgStep         = imgui.new.float(5.0) -- шаг для аллеи/парковки
+pgRoof         = imgui.new.bool(true)
+pgDoor         = imgui.new.bool(true)
+pgWindows      = imgui.new.bool(true)
+pgLights       = imgui.new.bool(true)
+pgStyleIdx     = imgui.new.int(1) -- доп. стиль (напр. тип забора/аллеи)
+pgPreviewData  = nil
+pgSaveNameBuf  = imgui.new.char[64]("Сгенерированная постройка")
+
+PG_TEMPLATES = {
+    { id = 1, name = "Комната / Здание", desc = "Модульный пол, стены по периметру, вход, окна и крыша" },
+    { id = 2, name = "Забор по периметру", desc = "Ограждение участка с проездом спереди" },
+    { id = 3, name = "Блокпост / КПП", desc = "Шлагбаум, будка, дорожные барьеры, конусы и освещение" },
+    { id = 4, name = "Парковка / Ряд мест", desc = "Разделённые барьерами парковочные места с конусами" },
+    { id = 5, name = "Аллея (фонари/деревья)", desc = "Два ровных ряда фонарей, деревьев или кустов" },
+    { id = 6, name = "Подиум / Сцена", desc = "Платформа, задняя стенка и боковое освещение" }
+}
+
+function pgAddObj(list, modelId, r, f, u, rz, rx, ry)
+    table.insert(list, {
+        modelId = tonumber(modelId),
+        localRight = r or 0.0,
+        localForward = f or 0.0,
+        localUp = u or 0.0,
+        relRX = rx or 0.0,
+        relRY = ry or 0.0,
+        relRZ = rz or 0.0
+    })
+end
+
+function buildGeneratedPrefab()
+    local tpl = pgTemplateIdx[0]
+    local w = math.max(1, math.min(6, pgWidth[0]))
+    local l = math.max(1, math.min(6, pgLength[0]))
+    local fl = math.max(1, math.min(3, pgFloors[0]))
+    local st = math.max(2.5, math.min(12.0, pgStep[0]))
+    local objs = {}
+    local title = PG_TEMPLATES[tpl] and PG_TEMPLATES[tpl].name or "Постройка"
+
+    if tpl == 1 then
+        -- Комната / Здание (стены ~3.45 м шириной, пол/крыша 19377 с rx=90 горизонтально)
+        local tile = 3.18
+        local wallH = 3.15
+        local x0 = -((w - 1) * tile) * 0.5
+        local y0 = -((l - 1) * tile) * 0.5
+        local halfW = (w * tile) * 0.5
+        local halfL = (l * tile) * 0.5
+
+        for f = 0, fl - 1 do
+            local zBase = f * wallH
+            -- Пол этажа (при rz=0 стена 19377 стоит вдоль Y, поэтому кладём её горизонтально через ry=90)
+            for ix = 0, w - 1 do
+                for iy = 0, l - 1 do
+                    pgAddObj(objs, 19377, x0 + ix * tile, y0 + iy * tile, zBase, 0.0, 0.0, 90.0)
+                end
+            end
+            -- Передняя и задняя стены (вдоль X -> поворот rz=90 / 270)
+            for ix = 0, w - 1 do
+                local wx = x0 + ix * tile
+                local frontModel = (f == 0 and pgDoor[0] and ix == math.floor(w / 2)) and 19367 or 19366
+                pgAddObj(objs, frontModel, wx, -halfL, zBase + 1.58, 90.0)
+                local backModel = (pgWindows[0] and ix == math.floor(w / 2)) and 19368 or 19366
+                pgAddObj(objs, backModel, wx, halfL, zBase + 1.58, 270.0)
+            end
+            -- Левая и правая стены (вдоль Y -> поворот rz=0 / 180)
+            for iy = 0, l - 1 do
+                local wy = y0 + iy * tile
+                local sideModel = (pgWindows[0]) and 19368 or 19366
+                pgAddObj(objs, sideModel, -halfW, wy, zBase + 1.58, 0.0)
+                pgAddObj(objs, sideModel, halfW, wy, zBase + 1.58, 180.0)
+            end
+        end
+        if pgRoof[0] then
+            local zRoof = fl * wallH
+            for ix = 0, w - 1 do
+                for iy = 0, l - 1 do
+                    pgAddObj(objs, 19377, x0 + ix * tile, y0 + iy * tile, zRoof, 0.0, 0.0, 90.0)
+                end
+            end
+        end
+        title = string.format("Здание %dx%d (%d эт.)", w, l, fl)
+
+    elseif tpl == 2 then
+        -- Забор по периметру
+        local fenceModels = { 970, 983, 1412 }
+        local fm = fenceModels[math.max(1, math.min(3, pgStyleIdx[0]))]
+        local seg = (fm == 970) and 2.8 or 3.1
+        local x0 = -((w - 1) * seg) * 0.5
+        local y0 = -((l - 1) * seg) * 0.5
+        local halfW = (w * seg) * 0.5
+        local halfL = (l * seg) * 0.5
+
+        for ix = 0, w - 1 do
+            local fx = x0 + ix * seg
+            if not (pgDoor[0] and ix == math.floor(w / 2)) then
+                pgAddObj(objs, fm, fx, -halfL, 0.0, 0.0)
+            end
+            pgAddObj(objs, fm, fx, halfL, 0.0, 180.0)
+        end
+        for iy = 0, l - 1 do
+            local fy = y0 + iy * seg
+            pgAddObj(objs, fm, -halfW, fy, 0.0, 90.0)
+            pgAddObj(objs, fm, halfW, fy, 0.0, 270.0)
+        end
+        if pgLights[0] then
+            pgAddObj(objs, 1226, -halfW, -halfL, 0.0, 0.0)
+            pgAddObj(objs, 1226, halfW, -halfL, 0.0, 180.0)
+        end
+        title = string.format("Забор %dx%d", w, l)
+
+    elseif tpl == 3 then
+        -- Блокпост / КПП
+        -- Шлагбаум в центре
+        pgAddObj(objs, 968, -2.2, 0.0, 0.0, 0.0)
+        -- Будка слева
+        pgAddObj(objs, 19377, -4.5, 0.0, 0.0, 0.0, 0.0, 90.0)
+        pgAddObj(objs, 19367, -4.5, -2.5, 1.75, 0.0)
+        pgAddObj(objs, 19368, -4.5, 2.5, 1.75, 180.0)
+        pgAddObj(objs, 19368, -7.0, 0.0, 1.75, 90.0)
+        pgAddObj(objs, 19368, -2.0, 0.0, 1.75, 270.0)
+        if pgRoof[0] then pgAddObj(objs, 19377, -4.5, 0.0, 3.3, 0.0, 0.0, 90.0) end
+        -- Дорожные барьеры и конусы
+        local cnt = math.max(1, math.min(4, w))
+        for i = 1, cnt do
+            local off = 2.0 + (i - 1) * 2.4
+            pgAddObj(objs, 1459, off, -1.6, 0.0, 0.0)
+            pgAddObj(objs, 1238, off, -2.8, 0.0, 0.0)
+        end
+        pgAddObj(objs, 1228, 2.2, 1.6, 0.0, 0.0)
+        pgAddObj(objs, 1238, 0.0, -3.5, 0.0, 0.0)
+        pgAddObj(objs, 1238, 0.0, 3.5, 0.0, 0.0)
+        if pgLights[0] then
+            pgAddObj(objs, 1226, -2.0, 2.6, 0.0, 0.0)
+            pgAddObj(objs, 1226, 2.5, 2.6, 0.0, 180.0)
+        end
+        title = "Блокпост КПП"
+
+    elseif tpl == 4 then
+        -- Парковка (ряд мест)
+        local places = math.max(2, math.min(6, w + 1))
+        local slotW = 3.2
+        local startX = -((places * slotW) * 0.5)
+        for i = 0, places do
+            local bx = startX + i * slotW
+            pgAddObj(objs, 1228, bx, 0.0, 0.0, 90.0)
+            pgAddObj(objs, 1238, bx, -2.4, 0.0, 0.0)
+        end
+        for i = 0, places - 1 do
+            local cx = startX + i * slotW + slotW * 0.5
+            pgAddObj(objs, 1237, cx, 2.5, 0.0, 0.0)
+        end
+        if pgLights[0] then
+            pgAddObj(objs, 1226, startX, 3.2, 0.0, 0.0)
+            pgAddObj(objs, 1226, startX + places * slotW, 3.2, 0.0, 180.0)
+        end
+        title = string.format("Парковка (%d мест)", places)
+
+    elseif tpl == 5 then
+        -- Аллея (фонари / деревья / кусты)
+        local pairsCnt = math.max(2, math.min(6, l + 1))
+        local halfW = math.max(2.0, w * 1.5)
+        local styleM = { 1226, 615, 616, 1360 }
+        local mId = styleM[math.max(1, math.min(4, pgStyleIdx[0]))]
+        for i = 0, pairsCnt - 1 do
+            local fy = i * st
+            pgAddObj(objs, mId, -halfW, fy, 0.0, 0.0)
+            pgAddObj(objs, mId, halfW, fy, 0.0, 180.0)
+            if pgLights[0] and mId ~= 1226 and (i % 2 == 0) then
+                pgAddObj(objs, 1226, -halfW - 1.2, fy, 0.0, 0.0)
+                pgAddObj(objs, 1226, halfW + 1.2, fy, 0.0, 180.0)
+            end
+        end
+        title = string.format("Аллея (%d пар)", pairsCnt)
+
+    elseif tpl == 6 then
+        -- Подиум / Сцена
+        local tile = 5.0
+        local x0 = -((w - 1) * tile) * 0.5
+        local y0 = -((l - 1) * tile) * 0.5
+        local halfW = (w * tile) * 0.5
+        local halfL = (l * tile) * 0.5
+        for ix = 0, w - 1 do
+            for iy = 0, l - 1 do
+                pgAddObj(objs, 19377, x0 + ix * tile, y0 + iy * tile, 0.8, 0.0, 0.0, 90.0)
+            end
+        end
+        if pgRoof[0] then
+            for ix = 0, w - 1 do
+                pgAddObj(objs, 19366, x0 + ix * tile, halfL, 2.55, 270.0)
+            end
+        end
+        if pgLights[0] then
+            pgAddObj(objs, 1226, -halfW, -halfL, 0.0, 0.0)
+            pgAddObj(objs, 1226, halfW, -halfL, 0.0, 180.0)
+        end
+        title = string.format("Подиум %dx%d", w, l)
+    end
+
+    pgPreviewData = {
+        name = title,
+        author = "TMT Generator",
+        category = "Сгенерированные",
+        isCaptured = true,
+        objects = objs
+    }
+    imgui.StrCopy(pgSaveNameBuf, title)
+end
+
+function parsePrefabPrompt(txt)
+    local q = (txt or ""):lower()
+    if q == "" then return end
+
+    if q:find("блокпост") or q:find("кпп") or q:find("шлагбаум") then
+        pgTemplateIdx[0] = 3
+    elseif q:find("забор") or q:find("оград") then
+        pgTemplateIdx[0] = 2
+    elseif q:find("парков") or q:find("стоянк") then
+        pgTemplateIdx[0] = 4
+    elseif q:find("алле") or q:find("фонар") or q:find("дерев") then
+        pgTemplateIdx[0] = 5
+        if q:find("дерев") then pgStyleIdx[0] = 2
+        elseif q:find("пальм") then pgStyleIdx[0] = 3
+        elseif q:find("куст") then pgStyleIdx[0] = 4
+        else pgStyleIdx[0] = 1 end
+    elseif q:find("сцен") or q:find("подиум") then
+        pgTemplateIdx[0] = 6
+    elseif q:find("комнат") or q:find("дом") or q:find("будк") or q:find("здан") or q:find("коробк") then
+        pgTemplateIdx[0] = 1
+    end
+
+    local n1, n2 = q:match("(%d+)%s*[xхнна/%s]+%s*(%d+)")
+    if n1 and n2 then
+        pgWidth[0] = math.max(1, math.min(6, tonumber(n1) or 2))
+        pgLength[0] = math.max(1, math.min(6, tonumber(n2) or 2))
+    else
+        local single = q:match("(%d+)")
+        if single then
+            local v = math.max(1, math.min(6, tonumber(single) or 2))
+            pgWidth[0] = v
+            pgLength[0] = v
+        end
+    end
+
+    if q:find("без крыш") then pgRoof[0] = false elseif q:find("крыш") then pgRoof[0] = true end
+    if q:find("без ок") then pgWindows[0] = false elseif q:find("окн") then pgWindows[0] = true end
+    if q:find("без двер") or q:find("без вход") or q:find("без проезд") then pgDoor[0] = false end
+    if q:find("без свет") or q:find("без фонар") then pgLights[0] = false elseif q:find("фонар") or q:find("свет") then pgLights[0] = true end
+
+    local fl = q:match("(%d+)%s*этаж")
+    if fl then pgFloors[0] = math.max(1, math.min(3, tonumber(fl) or 1)) end
+
+    buildGeneratedPrefab()
+end
+
+function renderTabPrefabGen()
+    local ac = accentColor()
+    imgui.TextColored(ac, fa.ICON_MAGIC .. u8"  ГЕНЕРАТОР ПОСТРОЕК (ЛОКАЛЬНЫЙ КОНСТРУКТОР)")
+    imgui.TextDisabled(u8"Мгновенно собирает готовый префаб по формулам прямо у вас на ПК с 3D-предпросмотром в мире.")
+    imgui.Separator(); imgui.Spacing()
+
+    -- Строка текстового ввода
+    imgui.SetNextItemWidth(imgui.GetContentRegionAvail().x - 150)
+    local enterPrompt = imgui.InputTextWithHint("##pg_prompt", u8"Например: комната 3 на 2, забор 4 на 4, блокпост, аллея деревьев 5...", pgPromptBuf, 192, imgui.InputTextFlags.EnterReturnsTrue)
+    imgui.SameLine(0, 8)
+    if imgui.Button(fa.ICON_BOLT .. u8" Собрать##pg_go", imgui.ImVec2(140, 24)) or enterPrompt then
+        parsePrefabPrompt(ffi.string(pgPromptBuf))
+    end
+    imgui.Spacing()
+
+    if not pgPreviewData then buildGeneratedPrefab() end
+
+    local availW = imgui.GetContentRegionAvail().x
+    local leftW = math.floor(availW * 0.52)
+
+    imgui.BeginChild("##pg_left", imgui.ImVec2(leftW, 0), true)
+        imgui.TextColored(ac, u8"1. Тип и параметры постройки")
+        imgui.Separator(); imgui.Spacing()
+
+        local curTpl = PG_TEMPLATES[pgTemplateIdx[0]]
+        imgui.SetNextItemWidth(-1)
+        if imgui.BeginCombo("##pg_tpl", safeU8(curTpl and curTpl.name or "Шаблон")) then
+            for _, t in ipairs(PG_TEMPLATES) do
+                if imgui.Selectable(safeU8(t.name), pgTemplateIdx[0] == t.id) then
+                    pgTemplateIdx[0] = t.id
+                    buildGeneratedPrefab()
+                end
+            end
+            imgui.EndCombo()
+        end
+        if curTpl then imgui.TextDisabled(safeU8(curTpl.desc)) end
+        imgui.Spacing()
+
+        local changed = false
+        imgui.PushItemWidth(-120)
+        if imgui.SliderInt(u8"Ширина / Кол-во##pg_w", pgWidth, 1, 6) then changed = true end
+        if pgTemplateIdx[0] == 1 or pgTemplateIdx[0] == 2 or pgTemplateIdx[0] == 5 or pgTemplateIdx[0] == 6 then
+            if imgui.SliderInt(u8"Длина / Секции##pg_l", pgLength, 1, 6) then changed = true end
+        end
+        if pgTemplateIdx[0] == 1 then
+            if imgui.SliderInt(u8"Этажи##pg_fl", pgFloors, 1, 3) then changed = true end
+        elseif pgTemplateIdx[0] == 5 then
+            if imgui.SliderFloat(u8"Шаг (м)##pg_st", pgStep, 3.0, 12.0, "%.1f") then changed = true end
+        end
+        imgui.PopItemWidth()
+
+        if pgTemplateIdx[0] == 2 then
+            local fNames = { "Сетка-забор (#970)", "Сетка-рабица (#983)", "Металл. сетка (#1412)" }
+            local curF = fNames[math.max(1, math.min(3, pgStyleIdx[0]))]
+            imgui.SetNextItemWidth(-120)
+            if imgui.BeginCombo(u8"Вид забора##pg_fs", safeU8(curF)) then
+                for si, sn in ipairs(fNames) do
+                    if imgui.Selectable(safeU8(sn), pgStyleIdx[0] == si) then pgStyleIdx[0] = si; changed = true end
+                end
+                imgui.EndCombo()
+            end
+        elseif pgTemplateIdx[0] == 5 then
+            local aNames = { "Фонари (#1226)", "Деревья (#615)", "Пальмы/деревья (#616)", "Кусты (#1360)" }
+            local curA = aNames[math.max(1, math.min(4, pgStyleIdx[0]))]
+            imgui.SetNextItemWidth(-120)
+            if imgui.BeginCombo(u8"Объект аллеи##pg_as", safeU8(curA)) then
+                for si, sn in ipairs(aNames) do
+                    if imgui.Selectable(safeU8(sn), pgStyleIdx[0] == si) then pgStyleIdx[0] = si; changed = true end
+                end
+                imgui.EndCombo()
+            end
+        end
+
+        imgui.Spacing()
+        if pgTemplateIdx[0] == 1 or pgTemplateIdx[0] == 3 or pgTemplateIdx[0] == 6 then
+            if imgui.Checkbox(pgTemplateIdx[0] == 6 and u8"Задняя стенка##pg_rf" or u8"Крыша##pg_rf", pgRoof) then changed = true end
+        end
+        if pgTemplateIdx[0] == 1 or pgTemplateIdx[0] == 2 then
+            imgui.SameLine(0, 16)
+            if imgui.Checkbox(pgTemplateIdx[0] == 2 and u8"Проезд спереди##pg_dr" or u8"Входной проём##pg_dr", pgDoor) then changed = true end
+        end
+        if pgTemplateIdx[0] == 1 then
+            if imgui.Checkbox(u8"Окна##pg_wn", pgWindows) then changed = true end
+        end
+        if pgTemplateIdx[0] ~= 1 then
+            if imgui.Checkbox(u8"Добавить фонари##pg_lt", pgLights) then changed = true end
+        end
+
+        if changed then buildGeneratedPrefab() end
+    imgui.EndChild()
+
+    imgui.SameLine(0, 10)
+
+    imgui.BeginChild("##pg_right", imgui.ImVec2(0, 0), true)
+        imgui.TextColored(ac, u8"2. Предпросмотр и сохранение")
+        imgui.Separator(); imgui.Spacing()
+
+        if pgPreviewData and pgPreviewData.objects then
+            imgui.Text(u8("Название: " .. tostring(pgPreviewData.name)))
+            imgui.TextDisabled(u8("Объектов в постройке: " .. tostring(#pgPreviewData.objects) .. " шт."))
+            imgui.Spacing()
+
+            imgui.PushStyleColor(imgui.Col.Button, imgui.ImVec4(0.18, 0.56, 0.28, 0.95))
+            if imgui.Button(fa.ICON_EYE .. u8"  3D Предпросмотр в мире (ЛКМ - Построить)", imgui.ImVec2(-1, 34)) then
+                startPrefabGhost(pgPreviewData)
+            end
+            imgui.PopStyleColor()
+
+            imgui.Spacing()
+            imgui.SetNextItemWidth(-1)
+            imgui.InputTextWithHint("##pg_sname", u8"Название для префаба...", pgSaveNameBuf, 64)
+            if imgui.Button(fa.ICON_SAVE .. u8"  Сохранить в мои Префабы", imgui.ImVec2(-1, 28)) then
+                local nm = ffi.string(pgSaveNameBuf)
+                if nm == "" then nm = pgPreviewData.name end
+                local copyObjs = {}
+                for _, o in ipairs(pgPreviewData.objects) do
+                    table.insert(copyObjs, {
+                        modelId = o.modelId,
+                        localRight = o.localRight,
+                        localForward = o.localForward,
+                        localUp = o.localUp,
+                        relRX = o.relRX,
+                        relRY = o.relRY,
+                        relRZ = o.relRZ
+                    })
+                end
+                table.insert(prefabs, {
+                    name = nm,
+                    author = "TMT Generator",
+                    category = "Сгенерированные",
+                    isCaptured = true,
+                    objects = copyObjs
+                })
+                savePrefabs()
+                showToastQuick("Генератор построек", "Префаб сохранён: " .. nm)
+            end
+
+            imgui.Spacing(); imgui.Separator(); imgui.Spacing()
+            imgui.TextDisabled(u8"Состав объектов:")
+            imgui.BeginChild("##pg_list", imgui.ImVec2(0, 0), false)
+                for idx, o in ipairs(pgPreviewData.objects) do
+                    local mName = (id_map and id_map[o.modelId]) or ("Model #" .. tostring(o.modelId))
+                    imgui.TextDisabled(string.format("%2d. #%d (%s)  [%.1f, %.1f, %.1f]", idx, o.modelId, tostring(mName), o.localRight, o.localForward, o.localUp))
+                end
+            imgui.EndChild()
+        end
+    imgui.EndChild()
+end
+
 local function renderTabPrefabs()
     imgui.Indent(10)
     imgui.Spacing()
@@ -22806,42 +24174,18 @@ function renderTabTexture()
         return
     end
 
-    -- Верхняя панель
-    if imgui.Button(u8"Нанести текстуру (/mt)##mtbtn", imgui.ImVec2(220, 30)) then
-        sampSendChat("/mt")
-        winOpen[0] = false; sampSetCursorMode(0)
-    end
-    imgui.SameLine(0, 20)
-    imgui.Text(u8"Поиск по названию (/mts):")
-    imgui.SameLine()
-    imgui.PushItemWidth(160)
-    imgui.InputText(u8"##mtsearch", mtSearchBuf, 64)
-    imgui.SameLine()
-    if imgui.Button(u8"x##clr_mtsearch", imgui.ImVec2(24, 0)) then ffi.fill(mtSearchBuf, 64, 0) end
-    imgui.PopItemWidth()
-    imgui.SameLine()
-    if imgui.Button(u8"Найти##mtsfind", imgui.ImVec2(70, 0)) then
-        local q = ffi.string(mtSearchBuf)
-        if q ~= "" then
-            sampSendChat("/mts " .. q)
-            winOpen[0] = false; sampSetCursorMode(0)
-        end
-    end
-    imgui.SameLine(0, 8)
-    if imgui.Button(fa.ICON_CLIPBOARD .. safeU8"  Из буфера##paste_tex_clip", imgui.ImVec2(120, 26)) then
-        local clip = getClipboardText()
-        if clip and clip ~= "" then
-            clip = clip:gsub("^%s*(.-)%s*$", "%1")
-            imgui.StrCopy(mtSearchBuf, clip)
-            showToastQuick("Текстуризация", "Вставлено из буфера: " .. clip)
-        else
-            showToastQuick("Буфер пуст", "В буфере обмена нет текста")
-        end
-    end
+    mtSelectedSlot = mtSelectedSlot or 0
+    mtFavFilterBuf = mtFavFilterBuf or imgui.new.char[64]("")
+
+    local ac = accentColor()
+    local acU32 = imgui.GetColorU32Vec4(imgui.ImVec4(ac.x, ac.y, ac.z, 1.0))
+    local tTheme = THEMES and THEMES[currentTheme]
+    local cardBg = (tTheme and tTheme.ChildBg) or (tTheme and tTheme.FrameBg) or imgui.ImVec4(0.11, 0.11, 0.11, 0.95)
+    local btnBase = (tTheme and tTheme.Button) or imgui.ImVec4(0.18, 0.18, 0.18, 1.0)
+    local uiBtnCol = imgui.ImVec4(math.min(1.0, btnBase.x + 0.07), math.min(1.0, btnBase.y + 0.07), math.min(1.0, btnBase.z + 0.07), 1.0)
 
     if #texTemplates > 0 then
-        imgui.Spacing()
-        imgui.TextColored(accentColor(), fa.ICON_BOLT .. u8" Быстрые шаблоны:")
+        imgui.TextColored(ac, fa.ICON_BOLT .. u8" Быстрые шаблоны:")
         for idx, tpl in ipairs(texTemplates) do
             if idx <= 5 then
                 imgui.SameLine(0, 6)
@@ -22850,105 +24194,237 @@ function renderTabTexture()
                 end
             end
         end
-    end
-
-    imgui.Spacing(); imgui.Separator(); imgui.Spacing()
-
-    -- Текстура для нанесения
-    imgui.TextColored(accentColorA(1), u8"ID / Название:")
-    imgui.SameLine()
-    imgui.PushItemWidth(130)
-    imgui.InputText(u8"##texidinput", mtSearchBuf, 64)
-    imgui.PopItemWidth()
-
-    imgui.SameLine(0, 8)
-    if imgui.Button(fa.ICON_CLIPBOARD .. u8"  Из буфера##paste_tex_clip", imgui.ImVec2(115, 26)) then
-        local clip = getClipboardText()
-        if clip and clip ~= "" then
-            clip = clip:gsub("^%s*(.-)%s*$", "%1")
-            imgui.StrCopy(mtSearchBuf, clip)
-            showToastQuick("Текстуризация", "Вставлено из буфера: " .. clip)
-        else
-            showToastQuick("Буфер пуст", "В буфере обмена нет текста")
-        end
-    end
-
-    if eyedropperBuffer then
-        local ebVal = (eyedropperBuffer.texId and eyedropperBuffer.texId ~= "" and eyedropperBuffer.texId ~= "0") and eyedropperBuffer.texId or (eyedropperBuffer.gtaTexture or eyedropperBuffer.texName or "")
-        if ebVal ~= "" then
-            imgui.SameLine(0, 6)
-            if imgui.Button(fa.ICON_EYEDROPPER .. u8"  Из пипетки##paste_tex_eyedrop", imgui.ImVec2(120, 26)) then
-                imgui.StrCopy(mtSearchBuf, ebVal)
-                showToastQuick("Пипетка", "Взято из пипетки: " .. ebVal)
-            end
-        end
-    end
-
-    imgui.SameLine(0, 8)
-    imgui.PushStyleColor(imgui.Col.Button,        imgui.ImVec4(0.50, 0.08, 0.08, 1.0))
-    imgui.PushStyleColor(imgui.Col.ButtonHovered, imgui.ImVec4(0.68, 0.13, 0.13, 1.0))
-    imgui.PushStyleColor(imgui.Col.ButtonActive,  imgui.ImVec4(0.80, 0.20, 0.20, 1.0))
-    if imgui.Button(u8"Сбросить всё##mtresetall", imgui.ImVec2(110, 26)) then
-        lua_thread.create(function()
-            for i = 0, 14 do
-                sampSendChat("/mtset " .. i .. " 0")
-                wait(100)
-            end
-        end)
-    end
-    imgui.PopStyleColor(3)
-    imgui.SameLine()
-    imgui.TextColored(imgui.ImVec4(0.5,0.5,0.5,1), u8"\x97 \xee\xf7\xe8\xf1\xf2\xe8\xf2\xfc \xe2\xf1\xe5 15 \xf1\xeb\xee\xf2\xee\xe2 (/mtset 0-14 0)")
-
-    imgui.Spacing(); imgui.Separator(); imgui.Spacing()
-
-    -- Таблица материалов
-    local texId = ffi.string(mtSearchBuf)
-    local W = imgui.GetContentRegionAvail().x
-    local btnApply = math.floor(W * 0.55)
-    local btnReset = math.floor(W * 0.20)
-    local numW     = math.floor(W * 0.10)
-
-    -- Заголовок
-    imgui.TextColored(imgui.ImVec4(0.5,0.5,0.5,1), u8"Материал")
-    imgui.SameLine(numW + 10)
-    imgui.TextColored(imgui.ImVec4(0.5,0.5,0.5,1), u8"Применить текстуру")
-    imgui.SameLine(numW + btnApply + 20)
-    imgui.TextColored(imgui.ImVec4(0.5,0.5,0.5,1), u8"Сбросить")
-    imgui.Separator()
-    imgui.Spacing()
-
-    imgui.BeginChild(u8"##matlist", imgui.ImVec2(0, 0), false)
-    for i = 0, 14 do
-        -- Номер материала
-        imgui.TextColored(accentColorA(1), string.format("#%d", i))
-        imgui.SameLine(numW + 10)
-
-        -- Кнопка "Применить"
-        local applyLabel = u8"Применить текстуру##ap_" .. i
-        if imgui.Button(applyLabel, imgui.ImVec2(btnApply, 26)) then
-        if texId ~= "" then
-            sampSendChat("/mtset " .. i .. " " .. texId)
-        else
-            sampSendChat("/mtset " .. i)
-        end
-    end
-        imgui.SameLine(numW + btnApply + 20)
-
-        -- Кнопка "Сбросить"
-        if imgui.Button(u8"Сбросить##rs_" .. i, imgui.ImVec2(btnReset, 26)) then
-            sampSendChat("/mtset " .. i .. " 0")
-        end
-
         imgui.Spacing()
     end
+
+    local W = imgui.GetContentRegionAvail().x
+    local leftW = math.max(220, math.floor(W * 0.37))
+    local selObjId = ffi.string(mtSelIdBuf or imgui.new.char[1](""))
+
+    local function getSlotTexName(slotNum)
+        if selObjId ~= "" and trackedObjMaterials and trackedObjMaterials[selObjId] and trackedObjMaterials[selObjId][slotNum] then
+            return tostring(trackedObjMaterials[selObjId][slotNum])
+        end
+        if selObjId ~= "" and oinfoCache and oinfoCache[selObjId] and oinfoCache[selObjId].materials then
+            for _, m in ipairs(oinfoCache[selObjId].materials) do
+                if tonumber(m.mat) == slotNum then
+                    return tostring(m.texName or m.texId or "")
+                end
+            end
+        end
+        return ""
+    end
+
+    local function applySlotTex(slotNum, val)
+        if val and val ~= "" then
+            sampSendChat("/mtset " .. slotNum .. " " .. val)
+            if selObjId ~= "" then
+                if not trackedObjMaterials then trackedObjMaterials = {} end
+                if not trackedObjMaterials[selObjId] then trackedObjMaterials[selObjId] = {} end
+                trackedObjMaterials[selObjId][slotNum] = val
+            end
+            showToastQuick("Текстуризация", string.format("Слот #%d: %s", slotNum, val))
+        else
+            sampSendChat("/mtset " .. slotNum)
+        end
+    end
+
+    -- ЛЕВАЯ КОЛОНКА: СЛОТЫ (0-14)
+    imgui.PushStyleVarFloat(imgui.StyleVar.ChildRounding, 6.0)
+    imgui.PushStyleVarVec2(imgui.StyleVar.WindowPadding, imgui.ImVec2(8, 8))
+    imgui.PushStyleColor(imgui.Col.ChildBg, imgui.ImVec4(cardBg.x * 0.80, cardBg.y * 0.80, cardBg.z * 0.80, 0.92))
+    imgui.PushStyleColor(imgui.Col.Border, imgui.ImVec4(ac.x, ac.y, ac.z, 0.22))
+    imgui.BeginChild("##mt_slots_left", imgui.ImVec2(leftW, 0), true)
+    imgui.PopStyleColor(2)
+    imgui.PopStyleVar(2)
+
+        imgui.AlignTextToFramePadding()
+        imgui.TextColored(imgui.ImVec4(0.65, 0.70, 0.78, 1.0), u8"СЛОТЫ (0-14)")
+        imgui.SameLine(imgui.GetContentRegionAvail().x - 106)
+        imgui.PushStyleColor(imgui.Col.Button,        imgui.ImVec4(0.50, 0.08, 0.08, 1.0))
+        imgui.PushStyleColor(imgui.Col.ButtonHovered, imgui.ImVec4(0.68, 0.13, 0.13, 1.0))
+        imgui.PushStyleColor(imgui.Col.ButtonActive,  imgui.ImVec4(0.80, 0.20, 0.20, 1.0))
+        if imgui.Button(u8"Сбросить всё##mtresetall", imgui.ImVec2(106, 22)) then
+            lua_thread.create(function()
+                for i = 0, 14 do
+                    sampSendChat("/mtset " .. i .. " 0")
+                    wait(100)
+                end
+                if selObjId ~= "" and trackedObjMaterials and trackedObjMaterials[selObjId] then
+                    trackedObjMaterials[selObjId] = {}
+                end
+                showToastQuick("Текстуризация", "Все 15 слотов сброшены")
+            end)
+        end
+        imgui.PopStyleColor(3)
+        imgui.Separator(); imgui.Spacing()
+
+        imgui.BeginChild("##mt_slots_scroll", imgui.ImVec2(0, 0), false)
+            local slW = imgui.GetContentRegionAvail().x
+            local dlL = imgui.GetWindowDrawList()
+            for i = 0, 14 do
+                local isSel = (mtSelectedSlot == i)
+                local rowH = 30
+                local rp = imgui.GetCursorScreenPos()
+                local btnW = slW - 30
+                local clicked = imgui.InvisibleButton("##mtsl_row_" .. i, imgui.ImVec2(btnW, rowH))
+                local hov = imgui.IsItemHovered()
+                if clicked then mtSelectedSlot = i end
+
+                local bgC = isSel and imgui.GetColorU32Vec4(imgui.ImVec4(ac.x, ac.y, ac.z, 0.22))
+                    or (hov and 0x20FFFFFF or imgui.GetColorU32Vec4(imgui.ImVec4(cardBg.x, cardBg.y, cardBg.z, 0.72)))
+                local bdC = isSel and acU32 or (hov and imgui.GetColorU32Vec4(imgui.ImVec4(ac.x, ac.y, ac.z, 0.45)) or 0x16FFFFFF)
+                dlL:AddRectFilled(rp, imgui.ImVec2(rp.x + btnW, rp.y + rowH), bgC, 6.0)
+                dlL:AddRect(rp, imgui.ImVec2(rp.x + btnW, rp.y + rowH), bdC, 6.0)
+                if isSel then
+                    dlL:AddRectFilled(imgui.ImVec2(rp.x + 1, rp.y + 5), imgui.ImVec2(rp.x + 4, rp.y + rowH - 5), acU32, 2.0)
+                end
+
+                dlL:AddText(imgui.ImVec2(rp.x + 10, rp.y + 8), isSel and acU32 or 0xFF93C5FD, string.format("#%d", i))
+                local curTex = getSlotTexName(i)
+                local dispTxt = (curTex ~= "") and curTex or "Пусто"
+                dlL:PushClipRect(imgui.ImVec2(rp.x + 38, rp.y), imgui.ImVec2(rp.x + btnW - 6, rp.y + rowH), true)
+                dlL:AddText(imgui.ImVec2(rp.x + 38, rp.y + 8), (curTex ~= "") and 0xFFEAEAEA or 0x77AAAAAA, safeU8(dispTxt))
+                dlL:PopClipRect()
+
+                imgui.SameLine(0, 4)
+                imgui.PushStyleColor(imgui.Col.Button, imgui.ImVec4(0.45, 0.12, 0.12, 0.85))
+                if imgui.Button(fa.ICON_TIMES .. "##rs_" .. i, imgui.ImVec2(26, rowH)) then
+                    sampSendChat("/mtset " .. i .. " 0")
+                    if selObjId ~= "" and trackedObjMaterials and trackedObjMaterials[selObjId] then
+                        trackedObjMaterials[selObjId][i] = nil
+                    end
+                end
+                imgui.PopStyleColor()
+                if imgui.IsItemHovered() then imgui.SetTooltip(u8("Сбросить слот #" .. i)) end
+            end
+        imgui.EndChild()
+    imgui.EndChild()
+
+    imgui.SameLine(0, 10)
+
+    -- ПРАВАЯ КОЛОНКА: НАНЕСЕНИЕ И ИЗБРАННЫЕ ТЕКСТУРЫ
+    imgui.PushStyleVarFloat(imgui.StyleVar.ChildRounding, 6.0)
+    imgui.PushStyleVarVec2(imgui.StyleVar.WindowPadding, imgui.ImVec2(10, 10))
+    imgui.PushStyleColor(imgui.Col.ChildBg, imgui.ImVec4(cardBg.x * 0.80, cardBg.y * 0.80, cardBg.z * 0.80, 0.92))
+    imgui.PushStyleColor(imgui.Col.Border, imgui.ImVec4(ac.x, ac.y, ac.z, 0.22))
+    imgui.BeginChild("##mt_tex_right", imgui.ImVec2(0, 0), true)
+    imgui.PopStyleColor(2)
+    imgui.PopStyleVar(2)
+
+        imgui.TextColored(ac, fa.ICON_CHECK_CIRCLE .. string.format(u8"  Выбран слот: #%d", mtSelectedSlot))
+        imgui.SameLine(0, 10)
+        imgui.TextDisabled(u8"(клик по текстуре ниже сразу нанесёт её)")
+        imgui.Spacing()
+
+        -- Единая компактная строка нанесения / поиска
+        local rw = imgui.GetContentRegionAvail().x
+        local inpW = math.max(120, rw - 160)
+        imgui.SetNextItemWidth(inpW)
+        local enterApply = imgui.InputTextWithHint("##texidinput", u8"ID / Название текстуры...", mtSearchBuf, 64, imgui.InputTextFlags.EnterReturnsTrue)
+        imgui.SameLine(0, 6)
+        imgui.PushStyleColor(imgui.Col.Button, imgui.ImVec4(ac.x * 0.82, ac.y * 0.82, ac.z * 0.82, 0.96))
+        if imgui.Button(u8"Нанести##mt_ap_sel", imgui.ImVec2(82, 0)) or enterApply then
+            applySlotTex(mtSelectedSlot, ffi.string(mtSearchBuf))
+        end
+        imgui.PopStyleColor()
+        imgui.SameLine(0, 5)
+        if imgui.Button(fa.ICON_CLIPBOARD .. u8"##paste_tex_clip", imgui.ImVec2(32, 0)) then
+            local clip = getClipboardText()
+            if clip and clip ~= "" then
+                clip = clip:gsub("^%s*(.-)%s*$", "%1")
+                imgui.StrCopy(mtSearchBuf, clip)
+                showToastQuick("Текстуризация", "Вставлено из буфера: " .. clip)
+            else
+                showToastQuick("Буфер пуст", "В буфере обмена нет текста")
+            end
+        end
+        if imgui.IsItemHovered() then imgui.SetTooltip(u8"Вставить из буфера обмена") end
+        imgui.SameLine(0, 5)
+        if imgui.Button(fa.ICON_TIMES .. "##clr_mtsearch", imgui.ImVec2(28, 0)) then ffi.fill(mtSearchBuf, 64, 0) end
+
+        if eyedropperBuffer then
+            local ebVal = (eyedropperBuffer.texId and eyedropperBuffer.texId ~= "" and eyedropperBuffer.texId ~= "0") and eyedropperBuffer.texId or (eyedropperBuffer.gtaTexture or eyedropperBuffer.texName or "")
+            if ebVal ~= "" then
+                imgui.Spacing()
+                if imgui.SmallButton(fa.ICON_EYEDROPPER .. u8("  Из пипетки: " .. ebVal .. "##paste_tex_eyedrop")) then
+                    imgui.StrCopy(mtSearchBuf, ebVal)
+                    applySlotTex(mtSelectedSlot, ebVal)
+                end
+            end
+        end
+
+        imgui.Spacing(); imgui.Separator(); imgui.Spacing()
+
+        imgui.AlignTextToFramePadding()
+        imgui.TextColored(imgui.ImVec4(0.65, 0.70, 0.78, 1.0), u8"ИЗБРАННЫЕ ТЕКСТУРЫ")
+        imgui.SameLine(0, 10)
+        imgui.SetNextItemWidth(160)
+        imgui.InputTextWithHint("##mt_fav_flt", u8"Фильтр...", mtFavFilterBuf, 64)
+        imgui.SameLine(imgui.GetContentRegionAvail().x - 105)
+        if imgui.SmallButton(fa.ICON_TH_LARGE .. u8" Каталог##mt_open_cat") then
+            SwitchTab(18)
+        end
+        imgui.Spacing()
+
+        local fq = ffi.string(mtFavFilterBuf):lower()
+        imgui.BeginChild("##mt_fav_grid", imgui.ImVec2(0, 0), false)
+            if #favTextures == 0 then
+                imgui.TextDisabled(u8"Избранных текстур пока нет. Добавьте их в «Каталоге текстур» или в «Изб. текстуры».")
+            else
+                local gw = imgui.GetContentRegionAvail().x
+                local pad = 8
+                local cols = math.max(2, math.floor((gw + pad) / (125 + pad)))
+                local cardW = math.floor((gw - pad * (cols - 1) - 4) / cols)
+                local imgH = 68
+                local col = 0
+                local shownFav = 0
+
+                for fi, ft in ipairs(favTextures) do
+                    local fn = tostring(ft.name or "")
+                    local fid = tostring(ft.id or "")
+                    if fq == "" or fn:lower():find(fq, 1, true) or fid:lower():find(fq, 1, true) then
+                        shownFav = shownFav + 1
+                        if col > 0 then imgui.SameLine(0, pad) end
+                        imgui.BeginGroup()
+                            local favImg = getFavTexImage(ft)
+                            local clicked = false
+                            if favImg then
+                                imgui.PushIDInt(fi)
+                                if imgui.ImageButton(favImg, imgui.ImVec2(cardW - 8, imgH)) then clicked = true end
+                                imgui.PopID()
+                            else
+                                if imgui.Button(u8"Текстура##mt_fb_" .. fi, imgui.ImVec2(cardW, imgH + 6)) then clicked = true end
+                            end
+                            local texVal = (fid ~= "" and fid ~= "0") and fid or fn
+                            if imgui.IsItemHovered() then
+                                imgui.SetTooltip(u8(fn .. " (" .. texVal .. ")\nКлик — нанести на слот #" .. tostring(mtSelectedSlot)))
+                            end
+                            if clicked then
+                                imgui.StrCopy(mtSearchBuf, texVal)
+                                applySlotTex(mtSelectedSlot, texVal)
+                            end
+                            imgui.PushTextWrapPos(imgui.GetCursorPosX() + cardW)
+                            local shortN = (#fn > 16) and (fn:sub(1, 14) .. "..") or fn
+                            imgui.Text(safeU8(shortN))
+                            imgui.PopTextWrapPos()
+                        imgui.EndGroup()
+                        col = col + 1
+                        if col >= cols then col = 0; imgui.Spacing() end
+                    end
+                end
+                if shownFav == 0 then
+                    imgui.TextDisabled(u8"Ничего не найдено по фильтру.")
+                end
+            end
+        imgui.EndChild()
     imgui.EndChild()
 end
+
 -- ============================================================================
 -- [ВКЛАДКА 18] КАТАЛОГ ТЕКСТУР GTA:SA (TEXTURE CATALOG)
 -- ============================================================================
 -- (Функции и таблицы каталога текстур вынесены выше)
-
 function renderTabTextureCatalog()
     texCatLoadedThisFrame = 0
     loadTextureCatalog()
@@ -24030,8 +25506,10 @@ function eblock.render()
     end
     applyTheme(currentTheme)
     local sw, sh = getScreenResolution()
-    imgui.SetNextWindowPos(imgui.ImVec2(sw / 2, sh / 2), imgui.Cond.FirstUseEver, imgui.ImVec2(0.5, 0.5))
-    imgui.SetNextWindowSize(imgui.ImVec2(880, 580), imgui.Cond.FirstUseEver)
+    local ebW = math.min(980, sw - 40)
+    local ebH = math.min(675, sh - 40)
+    imgui.SetNextWindowPos(imgui.ImVec2(sw / 2, sh / 2), imgui.Cond.Always, imgui.ImVec2(0.5, 0.5))
+    imgui.SetNextWindowSize(imgui.ImVec2(ebW, ebH), imgui.Cond.Always)
 
     if imgui.IsKeyPressed(imgui.Key.Escape) then
         eblock.windowOpen[0] = false
@@ -24083,7 +25561,7 @@ function eblock.render()
         imgui.SameLine()
 
         -- Правая часть (Контент)
-        imgui.BeginChild(u8'##eb_content', imgui.ImVec2(0, -1), true)
+        imgui.BeginChild(u8'##eb_content', imgui.ImVec2(0, -1), true, imgui.WindowFlags.NoScrollbar)
             if eblock.currentTab == 1 then
                 local title = u8'АВТОМАТИЗАЦИЯ ИВЕНТ БЛОКОВ'
                 imgui.SetWindowFontScale(1.15)
@@ -25531,6 +27009,867 @@ do
     prefabBuildFrame.HideCursor = false
     prefabBuildFrame.LockPlayer = false
 
+    -- ===== ЖИВОЙ РЕДАКТОР МИРА (/meditor) =====
+    local function spawnWorldEditorObject(objInfo, tx, ty, tz, rotZ)
+        if weSpawning or not objInfo then return end
+        weSpawning = true
+        addToRecent(objInfo)
+        lua_thread.create(function()
+            local mId = tonumber(objInfo.id)
+            local existing = {}
+            for _, h in pairs(getAllObjects()) do existing[h] = true end
+            lastCreatedServerObjId = nil
+
+            sampSendChat("/cr " .. tostring(mId))
+            local newHandle = nil
+            local deadline = os.clock() + 3.0
+            while os.clock() < deadline do
+                wait(40)
+                for _, h in pairs(getAllObjects()) do
+                    if not existing[h] and doesObjectExist(h) then
+                        local okM, m = pcall(getObjectModel, h)
+                        if okM and m == mId then
+                            newHandle = h
+                            break
+                        end
+                    end
+                end
+                if newHandle then break end
+            end
+
+            if newHandle and doesObjectExist(newHandle) then
+                wait(400)
+                local cx, cy, cz = getObjectCoordsSafe(newHandle)
+                if cx and cy and cz then
+                    local function sendAxis(cmd, delta)
+                        local rem = delta
+                        while math.abs(rem) > 0.01 do
+                            local step = math.max(-5.0, math.min(5.0, rem))
+                            sampSendChat(string.format("%s %.2f", cmd, step))
+                            rem = rem - step
+                            wait(320)
+                        end
+                    end
+                    sendAxis("/ox", tx - cx)
+                    sendAxis("/oy", ty - cy)
+                    sendAxis("/oz", tz - cz)
+                end
+                if math.abs(rotZ or 0) > 0.5 then
+                    sampSendChat(string.format("/rz %.1f", rotZ))
+                    wait(200)
+                end
+
+                -- Автоматически сохраняем и закрываем Gizmo (EditObject), если он остался открытым
+                if objEditorActive or lastGizmoObjectId then
+                    local fx, fy, fz = getObjectCoordsSafe(newHandle)
+                    fx, fy, fz = fx or tx, fy or ty, fz or tz
+                    local bsCancel = raknetNewBitStream()
+                    raknetEmulRpcReceiveBitStream(118, bsCancel)
+                    raknetDeleteBitStream(bsCancel)
+
+                    if lastGizmoObjectId then
+                        local bsEdit = raknetNewBitStream()
+                        raknetBitStreamWriteBool(bsEdit, lastGizmoPlayerObject and true or false)
+                        raknetBitStreamWriteInt16(bsEdit, lastGizmoObjectId)
+                        raknetBitStreamWriteInt32(bsEdit, 1) -- 1 = EDIT_RESPONSE_FINAL (сохранить)
+                        raknetBitStreamWriteFloat(bsEdit, fx)
+                        raknetBitStreamWriteFloat(bsEdit, fy)
+                        raknetBitStreamWriteFloat(bsEdit, fz)
+                        raknetBitStreamWriteFloat(bsEdit, 0.0)
+                        raknetBitStreamWriteFloat(bsEdit, 0.0)
+                        raknetBitStreamWriteFloat(bsEdit, rotZ or 0.0)
+                        raknetSendRpc(117, bsEdit)
+                        raknetDeleteBitStream(bsEdit)
+                    end
+                    objEditorActive = false
+                end
+
+                -- Запоминаем серверный ID созданного объекта для Ctrl+Z
+                local srvId = lastCreatedServerObjId
+                if not srvId then
+                    for lid = 0, 2047 do
+                        local okD, def = pcall(sampIs3dTextDefined, lid)
+                        if okD and def then
+                            local okT, txt, _, lx, ly, lz = pcall(sampGet3dTextInfoById, lid)
+                            if okT and txt and lx and getDistanceBetweenCoords3d(tx, ty, tz, lx, ly, lz) < 1.5 then
+                                local cTxt = txt:gsub("{%x%x%x%x%x%x}", "")
+                                local oNum = cTxt:match("#(%d+)%s*[-–—]%s*#" .. tostring(mId))
+                                if oNum then srvId = oNum; break end
+                            end
+                        end
+                    end
+                end
+                if srvId then
+                    table.insert(weCreatedHistory, tostring(srvId))
+                end
+
+                showToastQuick("Объект создан", "#" .. tostring(mId) .. " " .. tostring(objInfo.name or ""))
+            else
+                showToastQuick("Ошибка спавна", "Сервер не ответил на /cr")
+            end
+            weSpawning = false
+        end)
+    end
+
+    local function applyWorldEditorMove(editInfo)
+        if weSpawning or not editInfo then return end
+        weSpawning = true
+        lua_thread.create(function()
+            if editInfo.handle and doesObjectExist(editInfo.handle) then
+                pcall(setObjectCollision, editInfo.handle, true)
+            end
+            lastGizmoObjectId = nil
+            sampSendChat("/ed " .. tostring(editInfo.id))
+            wait(450)
+
+            local function sendAxis(cmd, delta)
+                local rem = delta
+                while math.abs(rem) > 0.01 do
+                    local step = math.max(-5.0, math.min(5.0, rem))
+                    sampSendChat(string.format("%s %.2f", cmd, step))
+                    rem = rem - step
+                    wait(320)
+                end
+            end
+            sendAxis("/ox", editInfo.curX - editInfo.origX)
+            sendAxis("/oy", editInfo.curY - editInfo.origY)
+            sendAxis("/oz", editInfo.curZ - editInfo.origZ)
+
+            if math.abs(editInfo.rotDeltaZ or 0) > 0.5 then
+                sampSendChat(string.format("/rz %.1f", editInfo.rotDeltaZ))
+                wait(200)
+            end
+
+            if objEditorActive or lastGizmoObjectId then
+                local bsCancel = raknetNewBitStream()
+                raknetEmulRpcReceiveBitStream(118, bsCancel)
+                raknetDeleteBitStream(bsCancel)
+
+                if lastGizmoObjectId then
+                    local bsEdit = raknetNewBitStream()
+                    raknetBitStreamWriteBool(bsEdit, lastGizmoPlayerObject and true or false)
+                    raknetBitStreamWriteInt16(bsEdit, lastGizmoObjectId)
+                    raknetBitStreamWriteInt32(bsEdit, 1)
+                    raknetBitStreamWriteFloat(bsEdit, editInfo.curX)
+                    raknetBitStreamWriteFloat(bsEdit, editInfo.curY)
+                    raknetBitStreamWriteFloat(bsEdit, editInfo.curZ)
+                    raknetBitStreamWriteFloat(bsEdit, editInfo.origRx or 0.0)
+                    raknetBitStreamWriteFloat(bsEdit, editInfo.origRy or 0.0)
+                    raknetBitStreamWriteFloat(bsEdit, (editInfo.origRz or 0.0) + (editInfo.rotDeltaZ or 0.0))
+                    raknetSendRpc(117, bsEdit)
+                    raknetDeleteBitStream(bsEdit)
+                end
+                objEditorActive = false
+            end
+
+            showToastQuick("Редактор мира", "Позиция #" .. tostring(editInfo.id) .. " сохранена")
+            weSpawning = false
+        end)
+    end
+
+    local worldEditorFrame
+    worldEditorFrame = imgui.OnFrame(
+        function() return worldEditorActive and not sampIsChatInputActive() and not sampIsDialogActive() end,
+        function(self)
+            local rmb = isKeyDown(0x02)
+            if self then
+                self.HideCursor = rmb
+                self.LockPlayer = false
+            end
+            if not worldEditorActive then return end
+
+            resetTexCounter()
+            local sw, sh = getScreenResolution()
+            local ac = accentColor()
+            local tTheme = THEMES and THEMES[currentTheme]
+            local cardBg = (tTheme and tTheme.ChildBg) or (tTheme and tTheme.FrameBg) or imgui.ImVec4(0.11, 0.11, 0.11, 0.95)
+            local btnBase = (tTheme and tTheme.Button) or imgui.ImVec4(0.18, 0.18, 0.18, 1.0)
+            local uiBtnCol = imgui.ImVec4(math.min(1.0, btnBase.x + 0.07), math.min(1.0, btnBase.y + 0.07), math.min(1.0, btnBase.z + 0.07), 1.0)
+            local acU32 = imgui.GetColorU32Vec4(imgui.ImVec4(ac.x, ac.y, ac.z, 1.0))
+
+            local panelW = 306
+            local barH   = 28
+
+            -- 1. ЛЕВАЯ ПАНЕЛЬ ОБЪЕКТОВ (в стиле Mapster)
+            imgui.SetNextWindowPos(imgui.ImVec2(6, 6), imgui.Cond.Always)
+            imgui.SetNextWindowSize(imgui.ImVec2(panelW, sh - barH - 16), imgui.Cond.Always)
+            imgui.PushStyleVarFloat(imgui.StyleVar.WindowRounding, 8.0)
+            imgui.PushStyleColor(imgui.Col.Border, imgui.ImVec4(ac.x, ac.y, ac.z, 0.45))
+            imgui.Begin("##we_left_panel", nil,
+                imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoResize +
+                imgui.WindowFlags.NoMove + imgui.WindowFlags.NoSavedSettings)
+            imgui.PopStyleColor()
+            imgui.PopStyleVar()
+
+                local leftHov = imgui.IsWindowHovered(imgui.HoveredFlags.ChildWindows + imgui.HoveredFlags.AllowWhenBlockedByActiveItem)
+
+                imgui.AlignTextToFramePadding()
+                imgui.TextColored(ac, fa.ICON_GLOBE .. u8"  РЕДАКТОР МИРА")
+                imgui.SameLine(panelW - 42)
+                if imgui.Button(fa.ICON_TIMES .. "##we_close", imgui.ImVec2(26, 22)) then
+                    stopWorldEditor()
+                    imgui.End()
+                    return
+                end
+                imgui.Separator(); imgui.Spacing()
+
+                -- Вкладки: Объекты / Избранное / Недавние
+                local tabW = math.floor((panelW - 28) / 3)
+                local tabs = { {1, u8"Объекты"}, {2, u8"Избранное"}, {3, u8"Недавние"} }
+                for ti, tb in ipairs(tabs) do
+                    if ti > 1 then imgui.SameLine(0, 4) end
+                    local actT = (weSubTab == tb[1])
+                    imgui.PushStyleColor(imgui.Col.Button, actT and imgui.ImVec4(ac.x, ac.y, ac.z, 0.88) or uiBtnCol)
+                    if imgui.Button(tb[2] .. "##wetab_" .. tb[1], imgui.ImVec2(tabW, 24)) then
+                        weSubTab = tb[1]
+                    end
+                    imgui.PopStyleColor()
+                end
+
+                imgui.Spacing()
+                imgui.PushItemWidth(-1)
+                imgui.InputTextWithHint("##we_srch", u8"Поиск по ID или названию...", weSearchBuf, 64)
+                imgui.PopItemWidth()
+
+                if weSubTab == 1 then
+                    local catLbl = (weCatIdx == 0) and u8"Все категории" or (gtaSaCategories[weCatIdx] and gtaSaCategories[weCatIdx].name or u8"Категория")
+                    imgui.PushItemWidth(-1)
+                    if imgui.BeginCombo("##we_cat_cb", catLbl) then
+                        if imgui.Selectable(u8"Все категории", weCatIdx == 0) then weCatIdx = 0 end
+                        for ci, c in ipairs(gtaSaCategories or {}) do
+                            if imgui.Selectable(c.name, weCatIdx == ci) then weCatIdx = ci end
+                        end
+                        imgui.EndCombo()
+                    end
+                    imgui.PopItemWidth()
+                end
+
+                imgui.Checkbox(u8"На поверхность##we_snap", weSnapSurface)
+                imgui.SameLine(0, 8)
+                imgui.TextDisabled(string.format(u8"Z:%+.2f  R:%.0f", weGhostOffsetZ, weGhostRotZ))
+                if weGhostModel then
+                    imgui.SameLine(0, 6)
+                    if imgui.SmallButton(u8"Сброс##we_clr_br") then
+                        weGhostModel = nil
+                        weGhostOffsetZ = 0.0
+                        destroyWeGhost()
+                    end
+                end
+                imgui.Separator(); imgui.Spacing()
+
+                -- Собираем все подходящие объекты (по id_map или keys) и делим на страницы по 60 шт.
+                local q = ffi.string(weSearchBuf):lower()
+                local srcList = (weSubTab == 3) and recentObjects or allObjects
+                local items = {}
+                local catObj = (weSubTab == 1 and weCatIdx > 0) and gtaSaCategories[weCatIdx] or nil
+                for _, o in ipairs(srcList) do
+                    local ok = true
+                    if weSubTab == 2 and not favorites[o.id] then ok = false end
+                    if ok and catObj then
+                        if catObj.id_map then
+                            local numId = tonumber(o.id)
+                            if not (numId and catObj.id_map[numId]) then ok = false end
+                        elseif catObj.keys then
+                            local lowN = (o.name or ""):lower()
+                            local hitK = false
+                            for _, kw in ipairs(catObj.keys) do
+                                if lowN:find(kw, 1, true) then hitK = true; break end
+                            end
+                            if not hitK then ok = false end
+                        end
+                    end
+                    if ok and q ~= "" then
+                        local ln = (o.name or ""):lower()
+                        if not ln:find(q, 1, true) and not tostring(o.id):find(q, 1, true) then ok = false end
+                    end
+                    if ok then
+                        items[#items + 1] = o
+                    end
+                end
+
+                wePage = wePage or 1
+                local weFilterSig = tostring(weSubTab) .. "_" .. tostring(weCatIdx) .. "_" .. q .. "_" .. tostring(#items)
+                if weLastFilterSig ~= weFilterSig then
+                    wePage = 1
+                    weLastFilterSig = weFilterSig
+                end
+                local wePageSize = 60
+                local weTotalPages = math.max(1, math.ceil(#items / wePageSize))
+                if wePage > weTotalPages then wePage = weTotalPages end
+                if wePage < 1 then wePage = 1 end
+
+                if #items > wePageSize then
+                    if imgui.ArrowButton("##we_prev", imgui.Dir.Left) and wePage > 1 then wePage = wePage - 1 end
+                    imgui.SameLine(0, 6)
+                    imgui.AlignTextToFramePadding()
+                    imgui.TextDisabled(string.format(u8"Стр. %d/%d (%d)", wePage, weTotalPages, #items))
+                    imgui.SameLine(0, 6)
+                    if imgui.ArrowButton("##we_next", imgui.Dir.Right) and wePage < weTotalPages then wePage = wePage + 1 end
+                    imgui.Spacing()
+                end
+
+                local si = (wePage - 1) * wePageSize + 1
+                local ei = math.min(#items, wePage * wePageSize)
+
+                imgui.BeginChild("##we_obj_grid", imgui.ImVec2(0, 0), false)
+                    local gw = imgui.GetContentRegionAvail().x
+                    local pad = 6
+                    local cell = math.floor((gw - 12 - pad * 2) / 3)
+                    local col = 0
+                    local dlG = imgui.GetWindowDrawList()
+                    for idx = si, ei do
+                        local o = items[idx]
+                        if col > 0 then imgui.SameLine(0, pad) end
+                        imgui.BeginGroup()
+                            local tex = getTex(o.id)
+                            local isChosen = (weGhostModel and weGhostModel.id == o.id)
+                            local cp = imgui.GetCursorScreenPos()
+                            if tex then
+                                imgui.Image(tex, imgui.ImVec2(cell, cell - 18))
+                            else
+                                imgui.Button(tostring(o.id) .. "##wenb_" .. o.id, imgui.ImVec2(cell, cell - 18))
+                            end
+                            local clicked = imgui.IsItemClicked(0)
+                            local hov = imgui.IsItemHovered()
+                            if isChosen or hov then
+                                dlG:AddRect(cp, imgui.ImVec2(cp.x + cell, cp.y + cell - 18),
+                                    isChosen and acU32 or 0x88FFFFFF, 4.0, 15, isChosen and 2.0 or 1.0)
+                            end
+                            if hov then
+                                imgui.SetTooltip(u8(string.format("[%s] %s\nКлик: взять в руку (призрак)", tostring(o.id), tostring(o.name or ""))))
+                            end
+                            if clicked then
+                                if isChosen then
+                                    weGhostModel = nil
+                                    destroyWeGhost()
+                                else
+                                    cancelWorldEditorEdit()
+                                    weGhostModel = o
+                                    weGhostOffsetZ = 0.0
+                                    weSelectedWorldObj = nil
+                                end
+                            end
+                            imgui.PushTextWrapPos(imgui.GetCursorPosX() + cell)
+                            imgui.TextColored(isChosen and ac or imgui.ImVec4(0.85, 0.85, 0.88, 1.0), "[" .. tostring(o.id) .. "]")
+                            imgui.PopTextWrapPos()
+                        imgui.EndGroup()
+                        col = col + 1
+                        if col >= 3 then col = 0 end
+                    end
+                imgui.EndChild()
+            imgui.End()
+
+            -- 2. НИЖНИЙ СТАТУС-БАР
+            imgui.SetNextWindowPos(imgui.ImVec2(6, sh - barH - 6), imgui.Cond.Always)
+            imgui.SetNextWindowSize(imgui.ImVec2(sw - 12, barH), imgui.Cond.Always)
+            imgui.PushStyleVarFloat(imgui.StyleVar.WindowRounding, 6.0)
+            imgui.PushStyleVarVec2(imgui.StyleVar.WindowPadding, imgui.ImVec2(12, 5))
+            imgui.Begin("##we_statusbar", nil,
+                imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoResize +
+                imgui.WindowFlags.NoScrollbar + imgui.WindowFlags.NoInputs +
+                imgui.WindowFlags.NoSavedSettings)
+            imgui.PopStyleVar(2)
+                imgui.TextColored(ac, string.format("X: %.1f  Y: %.1f  Z: %.1f", camHackX, camHackY, camHackZ))
+                imgui.SameLine(0, 18)
+                imgui.Text(string.format(u8"Скорость: %.2f", camHackSpeed))
+                imgui.SameLine(0, 18)
+                imgui.TextDisabled(u8"ПКМ+WASD — полёт | Колёсико — поворот | Ctrl+Колёсико — высота | Ctrl+Z — удалить посл. | ESC — выход")
+            imgui.End()
+
+            -- 3. РАБОТА В 3D-МИРЕ (Призрак под курсором или выбор существующего объекта)
+            local mp = imgui.GetMousePos()
+            local overUI = leftHov or (mp.x <= panelW + 12) or (mp.y >= sh - barH - 12)
+            local dlBg = imgui.GetBackgroundDrawList()
+
+            if weGhostModel then
+                local mIdNum = tonumber(weGhostModel.id)
+                if mIdNum then
+                    if not rmb and not overUI then
+                        local okW, wx, wy, wz = pcall(convertScreenCoordsToWorld3D, mp.x, mp.y, 140.0)
+                        if okW and wx then
+                            local tx, ty, tz = wx, wy, wz
+                            if weSnapSurface[0] then
+                                local okLos, hit, colPt = pcall(processLineOfSight, camHackX, camHackY, camHackZ, wx, wy, wz, true, true, false, true, false, false, false, false)
+                                if okLos and hit and colPt and colPt.pos then
+                                    tx = colPt.pos[1] or colPt.pos.x
+                                    ty = colPt.pos[2] or colPt.pos.y
+                                    tz = colPt.pos[3] or colPt.pos.z
+                                else
+                                    local dx, dy, dz = wx - camHackX, wy - camHackY, wz - camHackZ
+                                    local ln = math.sqrt(dx*dx + dy*dy + dz*dz)
+                                    if ln > 0.001 then
+                                        tx = camHackX + (dx / ln) * 18.0
+                                        ty = camHackY + (dy / ln) * 18.0
+                                        tz = camHackZ + (dz / ln) * 18.0
+                                    end
+                                end
+                            end
+                            weGhostPos = { x = tx, y = ty, z = tz + (weGhostOffsetZ or 0.0) }
+                        end
+                    end
+
+                    if weGhostPos then
+                        if not weGhostHandle or not doesObjectExist(weGhostHandle) or weGhostModelId ~= mIdNum then
+                            destroyWeGhost()
+                            local okC, h = pcall(createObject, mIdNum, weGhostPos.x, weGhostPos.y, weGhostPos.z)
+                            if okC and h and doesObjectExist(h) then
+                                weGhostHandle = h
+                                weGhostModelId = mIdNum
+                                pcall(setObjectCollision, h, false)
+                            end
+                        end
+                        if weGhostHandle and doesObjectExist(weGhostHandle) then
+                            pcall(setObjectCoordinates, weGhostHandle, weGhostPos.x, weGhostPos.y, weGhostPos.z)
+                            pcall(setObjectRotation, weGhostHandle, 0.0, 0.0, weGhostRotZ)
+                        end
+                        local sx, sy = convert3DCoordsToScreen(weGhostPos.x, weGhostPos.y, weGhostPos.z)
+                        if sx and sy then
+                            dlBg:AddCircle(imgui.ImVec2(sx, sy), 7.0, acU32, 16, 1.8)
+                            dlBg:AddText(imgui.ImVec2(sx + 10, sy - 8), acU32, u8(string.format("#%d (%.0f | Z %+.2f)", mIdNum, weGhostRotZ, weGhostOffsetZ or 0.0)))
+                        end
+
+                        if not rmb and not overUI and not weSpawning and imgui.IsMouseClicked(0) then
+                            local placedObj = weGhostModel
+                            local px2, py2, pz2, prz2 = weGhostPos.x, weGhostPos.y, weGhostPos.z, weGhostRotZ
+                            weGhostModel = nil
+                            weGhostPos = nil
+                            destroyWeGhost()
+                            spawnWorldEditorObject(placedObj, px2, py2, pz2, prz2)
+                        end
+                    end
+                end
+            elseif weEditingObj then
+                destroyWeGhost()
+                local ed = weEditingObj
+                if not ed.locked then
+                    local mp = imgui.GetMousePos()
+                    local io = imgui.GetIO()
+                    if not io.WantCaptureMouse and mp.x > panelW + 12 and mp.y > 42 and mp.y < sh - barH - 4 then
+                        local okRay, rx1, ry1, rz1 = pcall(convertScreenCoordsToWorld3D, mp.x, mp.y, 1.0)
+                        local okRay2, rx2, ry2, rz2 = pcall(convertScreenCoordsToWorld3D, mp.x, mp.y, 160.0)
+                        if okRay and okRay2 and rx1 and rx2 then
+                            local tx, ty, tz = rx2, ry2, rz2
+                            local okHit, hit, col = pcall(processLineOfSight, rx1, ry1, rz1, rx2, ry2, rz2, true, false, false, true, false, false, false, false)
+                            if okHit and hit and col and col.pos then
+                                tx, ty, tz = col.pos[1], col.pos[2], col.pos[3]
+                            else
+                                local dx, dy, dz = rx2 - rx1, ry2 - ry1, rz2 - rz1
+                                local ln = math.sqrt(dx*dx + dy*dy + dz*dz)
+                                if ln > 0.001 then
+                                    tx = camHackX + (dx / ln) * 18.0
+                                    ty = camHackY + (dy / ln) * 18.0
+                                    tz = camHackZ + (dz / ln) * 18.0
+                                end
+                            end
+                            ed.curX = tx
+                            ed.curY = ty
+                            ed.curZ = tz + (ed.offsetZ or 0.0)
+                        end
+                    end
+                    if ed.handle and doesObjectExist(ed.handle) then
+                        pcall(setObjectCoordinates, ed.handle, ed.curX, ed.curY, ed.curZ)
+                        pcall(setObjectRotation, ed.handle, ed.origRx or 0.0, ed.origRy or 0.0, (ed.origRz or 0.0) + (ed.rotDeltaZ or 0.0))
+                    end
+                    if not io.WantCaptureMouse and mp.x > panelW + 12 and mp.y > 42 and mp.y < sh - barH - 4 and imgui.IsMouseClicked(0) and not imgui.IsMouseDown(1) then
+                        ed.locked = true
+                    end
+                else
+                    if ed.handle and doesObjectExist(ed.handle) then
+                        pcall(setObjectCoordinates, ed.handle, ed.curX, ed.curY, ed.curZ)
+                        pcall(setObjectRotation, ed.handle, ed.origRx or 0.0, ed.origRy or 0.0, (ed.origRz or 0.0) + (ed.rotDeltaZ or 0.0))
+                    end
+                end
+
+                local sx, sy = convert3DCoordsToScreen(ed.curX, ed.curY, ed.curZ)
+                if sx and sy then
+                    dlBg:AddCircle(imgui.ImVec2(sx, sy), 8.0, acU32, 16, 2.0)
+                    local stTxt = ed.locked and "ЗАФИКС." or "ДВИГ."
+                    dlBg:AddText(imgui.ImVec2(sx + 11, sy - 8), acU32, u8(string.format("#%d %s (dZ %+.2f | dRZ %+.0f)", ed.id, stTxt, ed.offsetZ or 0.0, ed.rotDeltaZ or 0.0)))
+                end
+
+                local cw, ch = 265, 132
+                imgui.SetNextWindowPos(imgui.ImVec2(sw - cw - 10, sh - barH - ch - 12), imgui.Cond.Always)
+                imgui.SetNextWindowSize(imgui.ImVec2(cw, ch), imgui.Cond.Always)
+                imgui.PushStyleVarFloat(imgui.StyleVar.WindowRounding, 8.0)
+                imgui.PushStyleColor(imgui.Col.Border, imgui.ImVec4(ac.x, ac.y, ac.z, 0.70))
+                imgui.Begin("##we_edit_obj_card", nil,
+                    imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoResize +
+                    imgui.WindowFlags.NoScrollbar + imgui.WindowFlags.NoSavedSettings)
+                imgui.PopStyleColor()
+                imgui.PopStyleVar()
+                    imgui.TextColored(ac, fa.ICON_ARROWS_ALT .. u8("  Перемещение #" .. tostring(ed.id)))
+                    imgui.TextDisabled(ed.locked and u8"Позиция зафиксирована. Нажмите Сохранить." or u8"ЛКМ — зафиксировать | Ctrl+Колесо — Z")
+                    imgui.Separator(); imgui.Spacing()
+
+                    imgui.PushStyleColor(imgui.Col.Button, imgui.ImVec4(0.18, 0.56, 0.28, 0.95))
+                    if imgui.Button(fa.ICON_CHECK .. u8" Сохранить позицию##we_save_move", imgui.ImVec2(cw - 24, 28)) and not weSpawning then
+                        local infoCopy = {
+                            id = ed.id,
+                            handle = ed.handle,
+                            origX = ed.origX, origY = ed.origY, origZ = ed.origZ,
+                            origRx = ed.origRx, origRy = ed.origRy, origRz = ed.origRz,
+                            curX = ed.curX, curY = ed.curY, curZ = ed.curZ,
+                            rotDeltaZ = ed.rotDeltaZ or 0.0
+                        }
+                        weEditingObj = nil
+                        applyWorldEditorMove(infoCopy)
+                    end
+                    imgui.PopStyleColor()
+
+                    local bw2 = math.floor((cw - 30) * 0.5)
+                    imgui.PushStyleColor(imgui.Col.Button, uiBtnCol)
+                    if imgui.Button((ed.locked and (fa.ICON_ARROWS_ALT .. u8" Двигать") or (fa.ICON_LOCK .. u8" Фиксир.")) .. "##we_lock_tg", imgui.ImVec2(bw2, 26)) then
+                        ed.locked = not ed.locked
+                    end
+                    imgui.SameLine(0, 6)
+                    imgui.PushStyleColor(imgui.Col.Button, imgui.ImVec4(0.55, 0.16, 0.16, 0.90))
+                    if imgui.Button(fa.ICON_TIMES .. u8" Отмена##we_cancel_move", imgui.ImVec2(bw2, 26)) then
+                        cancelWorldEditorEdit()
+                    end
+                    imgui.PopStyleColor(2)
+                imgui.End()
+            else
+                destroyWeGhost()
+                local now = os.clock()
+                if now - weLastScan > 0.6 then
+                    weLastScan = now
+                    weWorldCandidates = {}
+                    local savedOnlyScr = objListOnlyOnScreen[0]
+                    objListOnlyOnScreen[0] = true
+                    refreshObjListFromLabels()
+                    objListOnlyOnScreen[0] = savedOnlyScr
+                    for _, it in ipairs(objListItems) do weWorldCandidates[#weWorldCandidates + 1] = it end
+                end
+
+                local hoveredWorld = nil
+                if not rmb and not overUI then
+                    local bestDist = 28.0
+                    for _, it in ipairs(weWorldCandidates) do
+                        local sx, sy = convert3DCoordsToScreen(it.x, it.y, it.z)
+                        if sx and sy then
+                            local d = math.sqrt((sx - mp.x)^2 + (sy - mp.y)^2)
+                            if d < bestDist then
+                                bestDist = d
+                                hoveredWorld = it
+                            end
+                        end
+                    end
+                    if hoveredWorld then
+                        local sx, sy = convert3DCoordsToScreen(hoveredWorld.x, hoveredWorld.y, hoveredWorld.z)
+                        if sx and sy then
+                            dlBg:AddCircle(imgui.ImVec2(sx, sy), 9.0, acU32, 16, 2.0)
+                            dlBg:AddText(imgui.ImVec2(sx + 12, sy - 7), 0xFFFFFFFF, "#" .. tostring(hoveredWorld.id))
+                        end
+                        if imgui.IsMouseClicked(0) then
+                            weSelectedWorldObj = hoveredWorld
+                            weTexMode = false
+                            weTexSubMode = 0
+                        end
+                    end
+                end
+
+                -- Карточка выбранного объекта в правом нижнем углу
+                if weSelectedWorldObj then
+                    local curSel = weSelectedWorldObj
+                    local curOid = tostring(curSel.id)
+                    if not weTexMode then
+                        local cw, ch = 290, 168
+                        imgui.SetNextWindowPos(imgui.ImVec2(sw - cw - 10, sh - barH - ch - 12), imgui.Cond.Always)
+                        imgui.SetNextWindowSize(imgui.ImVec2(cw, ch), imgui.Cond.Always)
+                        imgui.PushStyleVarFloat(imgui.StyleVar.WindowRounding, 8.0)
+                        imgui.PushStyleColor(imgui.Col.Border, imgui.ImVec4(ac.x, ac.y, ac.z, 0.55))
+                        imgui.Begin("##we_sel_obj_card", nil,
+                            imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoResize +
+                            imgui.WindowFlags.NoScrollbar + imgui.WindowFlags.NoSavedSettings)
+                        imgui.PopStyleColor()
+                        imgui.PopStyleVar()
+                            imgui.TextColored(ac, fa.ICON_CUBE .. "  #" .. tostring(weSelectedWorldObj.id))
+                            imgui.SameLine(cw - 32)
+                            if imgui.SmallButton(fa.ICON_TIMES .. "##we_sel_x") then
+                                weSelectedWorldObj = nil
+                                weTexMode = false
+                                weTexSubMode = 0
+                            end
+                            imgui.TextDisabled(tostring(curSel.modelName or ("Model #" .. tostring(curSel.modelId))))
+                            imgui.Separator(); imgui.Spacing()
+
+                            imgui.PushStyleColor(imgui.Col.Button, imgui.ImVec4(ac.x * 0.78, ac.y * 0.78, ac.z * 0.78, 0.95))
+                            if imgui.Button(fa.ICON_ARROWS_ALT .. u8" Двигать в редакторе##we_move_here", imgui.ImVec2(cw - 24, 28)) then
+                                local sel = weSelectedWorldObj
+                                local h = sel.handle
+                                if not h or not doesObjectExist(h) then
+                                    local bestD = 2.0
+                                    for _, objH in pairs(getAllObjects()) do
+                                        if doesObjectExist(objH) then
+                                            local okM, m = pcall(getObjectModel, objH)
+                                            if okM and m == tonumber(sel.modelId) then
+                                                local ox, oy, oz = getObjectCoordsSafe(objH)
+                                                if ox and oy and oz then
+                                                    local d = math.sqrt((ox - sel.x)^2 + (oy - sel.y)^2 + (oz - sel.z)^2)
+                                                    if d < bestD then
+                                                        bestD = d
+                                                        h = objH
+                                                    end
+                                                end
+                                            end
+                                        end
+                                    end
+                                end
+                                local ox, oy, oz = sel.x, sel.y, sel.z
+                                local rx, ry, rz = 0.0, 0.0, 0.0
+                                if h and doesObjectExist(h) then
+                                    local gx, gy, gz = getObjectCoordsSafe(h)
+                                    if gx and gy and gz then ox, oy, oz = gx, gy, gz end
+                                    local okR, r1, r2, r3 = pcall(getObjectRotation, h)
+                                    if okR and r1 then rx, ry, rz = r1, r2, r3 end
+                                end
+                                if h and doesObjectExist(h) then
+                                    pcall(setObjectCollision, h, false)
+                                end
+                                weEditingObj = {
+                                    id = sel.id,
+                                    modelId = sel.modelId,
+                                    modelName = sel.modelName,
+                                    handle = h,
+                                    origX = ox, origY = oy, origZ = oz,
+                                    origRx = rx, origRy = ry, origRz = rz,
+                                    curX = ox, curY = oy, curZ = oz,
+                                    offsetZ = 0.0,
+                                    rotDeltaZ = 0.0,
+                                    locked = false
+                                }
+                                weSelectedWorldObj = nil
+                                weTexMode = false
+                                weTexSubMode = 0
+                            end
+                            imgui.PopStyleColor()
+
+                            local bw2 = math.floor((cw - 30) * 0.5)
+                            imgui.PushStyleColor(imgui.Col.Button, uiBtnCol)
+                            if imgui.Button(fa.ICON_PAINT_BRUSH .. u8" Текстурирование##we_tex_btn", imgui.ImVec2(bw2, 26)) then
+                                weTexMode = true
+                                weTexSubMode = 0
+                            end
+                            imgui.SameLine(0, 6)
+                            if imgui.Button(fa.ICON_CLONE .. u8" Клон##we_cl", imgui.ImVec2(bw2, 26)) then
+                                sampSendChat("/clone " .. curOid)
+                            end
+
+                            if imgui.Button(fa.ICON_EYEDROPPER .. u8" Взять модель##we_pick", imgui.ImVec2(bw2, 26)) then
+                                weGhostModel = { id = tostring(curSel.modelId), name = curSel.modelName }
+                                weSelectedWorldObj = nil
+                                weTexMode = false
+                                weTexSubMode = 0
+                            end
+                            imgui.SameLine(0, 6)
+                            imgui.PushStyleColor(imgui.Col.Button, imgui.ImVec4(0.55, 0.16, 0.16, 0.90))
+                            if imgui.Button(fa.ICON_TRASH .. u8" Удалить##we_del", imgui.ImVec2(bw2, 26)) then
+                                sampSendChat("/del " .. curOid)
+                                weSelectedWorldObj = nil
+                                weTexMode = false
+                                weTexSubMode = 0
+                            end
+                            imgui.PopStyleColor(2)
+                        imgui.End()
+                    elseif weTexSubMode == 0 then
+                        local cw, ch = 290, 174
+                        imgui.SetNextWindowPos(imgui.ImVec2(sw - cw - 10, sh - barH - ch - 12), imgui.Cond.Always)
+                        imgui.SetNextWindowSize(imgui.ImVec2(cw, ch), imgui.Cond.Always)
+                        imgui.PushStyleVarFloat(imgui.StyleVar.WindowRounding, 8.0)
+                        imgui.PushStyleColor(imgui.Col.Border, imgui.ImVec4(ac.x, ac.y, ac.z, 0.65))
+                        imgui.Begin("##we_sel_obj_card", nil,
+                            imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoResize +
+                            imgui.WindowFlags.NoScrollbar + imgui.WindowFlags.NoSavedSettings)
+                        imgui.PopStyleColor()
+                        imgui.PopStyleVar()
+                            if imgui.SmallButton(fa.ICON_ARROW_LEFT .. "##we_tex_back") then
+                                weTexMode = false
+                            end
+                            imgui.SameLine(0, 6)
+                            imgui.TextColored(ac, fa.ICON_PAINT_BRUSH .. u8("  Текстурирование #" .. tostring(weSelectedWorldObj.id)))
+                            imgui.SameLine(cw - 32)
+                            if imgui.SmallButton(fa.ICON_TIMES .. "##we_sel_x2") then
+                                weSelectedWorldObj = nil
+                                weTexMode = false
+                                weTexSubMode = 0
+                            end
+                            imgui.Separator(); imgui.Spacing()
+
+                            imgui.PushStyleColor(imgui.Col.Button, imgui.ImVec4(0.55, 0.14, 0.14, 0.92))
+                            if imgui.Button(fa.ICON_ERASER .. u8" Очистить все материалы##we_tex_clr", imgui.ImVec2(cw - 24, 30)) then
+                                local oid = curOid
+                                lua_thread.create(function()
+                                    sampSendChat("/sel " .. oid)
+                                    wait(160)
+                                    for i = 0, 14 do
+                                        sampSendChat("/mtset " .. i .. " 0")
+                                        wait(110)
+                                    end
+                                    showToastQuick("Текстурирование", "Материалы #" .. oid .. " очищены")
+                                end)
+                            end
+                            imgui.PopStyleColor()
+
+                            imgui.PushStyleColor(imgui.Col.Button, uiBtnCol)
+                            if imgui.Button(fa.ICON_TH_LARGE .. u8" Каталог текстур##we_tex_cat", imgui.ImVec2(cw - 24, 30)) then
+                                loadTextureCatalog()
+                                weTexSubMode = 1
+                                weTexPage = 1
+                                imgui.StrCopy(weTexSearchBuf, "")
+                            end
+                            if imgui.Button(fa.ICON_STAR .. u8" Избранные текстуры##we_tex_fav", imgui.ImVec2(cw - 24, 30)) then
+                                weTexSubMode = 2
+                                weTexPage = 1
+                                imgui.StrCopy(weTexSearchBuf, "")
+                            end
+                            imgui.PopStyleColor()
+                        imgui.End()
+                    else
+                        local cw, ch = 360, math.min(460, sh - barH - 70)
+                        imgui.SetNextWindowPos(imgui.ImVec2(sw - cw - 10, sh - barH - ch - 12), imgui.Cond.Always)
+                        imgui.SetNextWindowSize(imgui.ImVec2(cw, ch), imgui.Cond.Always)
+                        imgui.PushStyleVarFloat(imgui.StyleVar.WindowRounding, 8.0)
+                        imgui.PushStyleColor(imgui.Col.Border, imgui.ImVec4(ac.x, ac.y, ac.z, 0.65))
+                        imgui.Begin("##we_sel_obj_card", nil,
+                            imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoResize +
+                            imgui.WindowFlags.NoScrollbar + imgui.WindowFlags.NoSavedSettings)
+                        imgui.PopStyleColor()
+                        imgui.PopStyleVar()
+                            if imgui.SmallButton(fa.ICON_ARROW_LEFT .. "##we_tex_sub_back") then
+                                weTexSubMode = 0
+                            end
+                            imgui.SameLine(0, 6)
+                            local subTitle = (weTexSubMode == 1) and "Каталог текстур" or "Избранные текстуры"
+                            imgui.TextColored(ac, u8(subTitle .. " #" .. tostring(weSelectedWorldObj.id)))
+                            imgui.SameLine(cw - 32)
+                            if imgui.SmallButton(fa.ICON_TIMES .. "##we_sel_x3") then
+                                weSelectedWorldObj = nil
+                                weTexMode = false
+                                weTexSubMode = 0
+                            end
+                            imgui.Separator()
+
+                            imgui.AlignTextToFramePadding()
+                            imgui.Text(u8"Материал (слот):")
+                            imgui.SameLine(0, 6)
+                            imgui.SetNextItemWidth(100)
+                            if imgui.InputInt("##we_tex_slot", weTexSlot, 1, 1) then
+                                if weTexSlot[0] < 0 then weTexSlot[0] = 0 end
+                                if weTexSlot[0] > 15 then weTexSlot[0] = 15 end
+                            end
+                            imgui.SameLine(0, 6)
+                            imgui.TextDisabled("(0-15)")
+
+                            imgui.SetNextItemWidth(cw - 24)
+                            if imgui.InputTextWithHint("##we_tex_srch", u8"Поиск текстуры...", weTexSearchBuf, 64) then
+                                weTexPage = 1
+                            end
+
+                            local tq = ffi.string(weTexSearchBuf):lower()
+                            if weTexSubMode == 1 then
+                                local catLabel = (weTexCatIdx == 0) and u8"Все категории" or safeU8(textureCategories[weTexCatIdx] and textureCategories[weTexCatIdx].name or "Все")
+                                imgui.SetNextItemWidth(cw - 24)
+                                if imgui.BeginCombo("##we_tex_cat_cb", catLabel) then
+                                    if imgui.Selectable(u8"Все категории", weTexCatIdx == 0) then weTexCatIdx = 0; weTexPage = 1 end
+                                    for ci, cat in ipairs(textureCategories or {}) do
+                                        if imgui.Selectable(safeU8((cat.name or "") .. " (" .. tostring(cat.count or 0) .. ")"), weTexCatIdx == ci) then
+                                            weTexCatIdx = ci
+                                            weTexPage = 1
+                                        end
+                                    end
+                                    imgui.EndCombo()
+                                end
+                            end
+
+                            local oid = curOid
+                            local listItems = {}
+                            if weTexSubMode == 1 then
+                                local selCat = (weTexCatIdx > 0 and textureCategories[weTexCatIdx]) and textureCategories[weTexCatIdx].name or nil
+                                for _, it in ipairs(textureCatalog or {}) do
+                                    local okC = (not selCat) or (it.category == selCat)
+                                    if okC and (tq == "" or (it.name and it.name:lower():find(tq, 1, true)) or (it.txd and it.txd:lower():find(tq, 1, true))) then
+                                        table.insert(listItems, it)
+                                    end
+                                end
+                            else
+                                for _, fav in ipairs(favTextures or {}) do
+                                    local fn = tostring(fav.name or "")
+                                    local fid = tostring(fav.id or "")
+                                    if tq == "" or fn:lower():find(tq, 1, true) or fid:lower():find(tq, 1, true) then
+                                        table.insert(listItems, fav)
+                                    end
+                                end
+                            end
+
+                            local perPage = 15
+                            local totalPages = math.max(1, math.ceil(#listItems / perPage))
+                            if weTexPage > totalPages then weTexPage = totalPages end
+                            if weTexPage < 1 then weTexPage = 1 end
+                            local sIdx = (weTexPage - 1) * perPage + 1
+                            local eIdx = math.min(#listItems, weTexPage * perPage)
+
+                            imgui.BeginChild("##we_tex_grid", imgui.ImVec2(0, -30), false)
+                                if #listItems == 0 then
+                                    imgui.TextDisabled(u8"Текстуры не найдены")
+                                else
+                                    local cell = math.floor((cw - 44) / 3)
+                                    local col = 0
+                                    for i = sIdx, eIdx do
+                                        local it = listItems[i]
+                                        if col > 0 then imgui.SameLine(0, 6) end
+                                        imgui.BeginGroup()
+                                            local texImg = (weTexSubMode == 1) and getCatalogTex(it.file) or getFavTexImage(it)
+                                            local clicked = false
+                                            if texImg then
+                                                imgui.PushIDInt(i)
+                                                if imgui.ImageButton(texImg, imgui.ImVec2(cell, cell - 14)) then
+                                                    clicked = true
+                                                end
+                                                imgui.PopID()
+                                            else
+                                                if imgui.Button(u8"Текстура##we_tb_" .. i, imgui.ImVec2(cell, cell - 14)) then
+                                                    clicked = true
+                                                end
+                                            end
+                                            local tName = tostring(it.name or it.id or "?")
+                                            local tVal = (weTexSubMode == 1) and tostring(it.name) or ((it.id and it.id ~= "") and tostring(it.id) or tostring(it.name))
+                                            if imgui.IsItemHovered() then
+                                                imgui.SetTooltip(u8(tName .. "\nКлик — нанести на слот #" .. tostring(weTexSlot[0])))
+                                            end
+                                            if clicked then
+                                                local slotNum = weTexSlot[0] or 0
+                                                lua_thread.create(function()
+                                                    sampSendChat("/sel " .. oid)
+                                                    wait(160)
+                                                    sampSendChat(string.format("/mtset %d %s", slotNum, tVal))
+                                                    showToastQuick("Текстурирование", string.format("Слот #%d: %s", slotNum, tName))
+                                                end)
+                                            end
+                                            imgui.PushTextWrapPos(imgui.GetCursorPosX() + cell)
+                                            local shortN = (#tName > 12) and (tName:sub(1, 10) .. "..") or tName
+                                            imgui.TextDisabled(safeU8(shortN))
+                                            imgui.PopTextWrapPos()
+                                        imgui.EndGroup()
+                                        col = col + 1
+                                        if col >= 3 then col = 0 end
+                                    end
+                                end
+                            imgui.EndChild()
+
+                            if imgui.SmallButton("<##we_tex_prev") and weTexPage > 1 then weTexPage = weTexPage - 1 end
+                            imgui.SameLine(0, 8)
+                            imgui.TextDisabled(string.format("%d / %d (%d)", weTexPage, totalPages, #listItems))
+                            imgui.SameLine(0, 8)
+                            if imgui.SmallButton(">##we_tex_next") and weTexPage < totalPages then weTexPage = weTexPage + 1 end
+                        imgui.End()
+                    end
+                end
+            end
+        end
+    )
+    worldEditorFrame.HideCursor = false
+    worldEditorFrame.LockPlayer = false
+
     local swapModalFrame
     swapModalFrame = imgui.OnFrame(
         function() return swapModelModalOpen[0] end,
@@ -26138,7 +28477,7 @@ local mainFrame = imgui.OnFrame(
                 local lineH    = imgui.GetTextLineHeight()
                 -- 3 заголовка + 2 разделителя + отступы между 14 карточками
                 local fixedOverhead = lineH * 3 + itemSpY * 19 + 16
-                local cH = math.max(20, math.min(34, math.floor((availSbH - fixedOverhead) / 14)))
+                local cH = math.max(20, math.min(34, math.floor((availSbH - fixedOverhead - itemSpY) / 14)))
 
                 imgui.TextColored(imgui.ImVec4(0.55,0.55,0.55,1.0), u8"  ОСНОВНОЕ")
                 if renderModernSidebarCard(0,  fa.ICON_CUBES,        u8"Каталог объектов", nil, nil, cH) then openCatalogReset() end
@@ -26150,10 +28489,9 @@ local mainFrame = imgui.OnFrame(
 
                 imgui.Separator()
                 imgui.TextColored(imgui.ImVec4(0.55,0.55,0.55,1.0), u8"  РЕДАКТИРОВАНИЕ")
-                if renderModernSidebarCard(2,  fa.ICON_EYE,          u8"Сканер",           nil, nil, cH) then SwitchTab(2); selectedObj = nil end
+                if renderModernSidebarCard(6,  fa.ICON_EYE,          u8"Сканер и Объекты", nil, (activeTab == 6 or activeTab == 2), cH) then SwitchTab(6); selectedObj = nil; refreshObjListFromLabels() end
                 if renderModernSidebarCard(5,  fa.ICON_PAINT_BRUSH,  u8"Текстуризация",    nil, nil, cH) then SwitchTab(5); selectedObj = nil end
                 if renderModernSidebarCard(10, fa.ICON_PICTURE_O,    u8"Изб. текстуры", #favTextures, nil, cH) then SwitchTab(10); selectedObj = nil end
-                if renderModernSidebarCard(6,  fa.ICON_LIST,         u8"Объекты", nil, nil, cH) then SwitchTab(6); selectedObj = nil; refreshObjListFromLabels() end
                 if renderModernSidebarCard(7,  fa.ICON_OBJECT_GROUP, u8"Группы",           nil, nil, cH) then SwitchTab(7); selectedObj = nil; refreshGroupManagerSummary() end
 
                 imgui.Separator()
@@ -26161,6 +28499,7 @@ local mainFrame = imgui.OnFrame(
                 if renderModernSidebarCard(9,  fa.ICON_CODE,         u8"Скрипты",          nil, nil, cH) then SwitchTab(9); selectedObj = nil end
                 if renderModernSidebarCard(12, fa.ICON_ADJUST,       u8"Цвета",            nil, nil, cH) then SwitchTab(12); selectedObj = nil end
                 if renderModernSidebarCard(15, fa.ICON_FONT,         u8"3D Текст",         nil, nil, cH) then SwitchTab(15); selectedObj = nil end
+                if renderModernSidebarCard(99, fa.ICON_GLOBE,        u8"Редактор",         nil, worldEditorActive, cH) then startWorldEditor() end
             else
                 imgui.TextColored(imgui.ImVec4(0.55,0.55,0.55,1.0), u8"  ОСНОВНОЕ")
                 imgui.Spacing()
@@ -26562,6 +28901,8 @@ local mainFrame = imgui.OnFrame(
             renderTabFaq()
         elseif activeTab == 18 then
             renderTabTextureCatalog()
+        elseif activeTab == 19 then
+            renderTabPrefabGen()
         end
         if wasBtnStyle == 2 then
             imgui.PopStyleVar()
@@ -27043,7 +29384,7 @@ local mainFrame = imgui.OnFrame(
             elseif isCamHackPressed() then
                 if camHackActive then stopCamHack() else startCamHack() end
             end
-            if camHackActive and isKeyJustPressed(0x1B) then
+            if camHackActive and not worldEditorActive and isKeyJustPressed(0x1B) then
                 stopCamHack()
             end
 
@@ -27395,6 +29736,12 @@ local mainFrame = imgui.OnFrame(
                 elseif (quickTexPositioning or quickObjPositioning or quickGrpPositioning or dirHelperPositioning)
                 and not sampIsChatInputActive() and not sampIsDialogActive() then
                     desiredMode, desiredBlock = 3, false
+                elseif worldEditorActive and not sampIsChatInputActive() and not sampIsDialogActive() then
+                    if isKeyDown(0x02) then
+                        desiredMode, desiredBlock = 0, false
+                    else
+                        desiredMode, desiredBlock = 3, false
+                    end
                 elseif inspectActive and not sampIsChatInputActive() and not sampIsDialogActive() then
                     desiredMode, desiredBlock = 3, false
                 elseif objEditorActive and not sampIsChatInputActive() and not sampIsDialogActive() then
@@ -27575,6 +29922,20 @@ local mainFrame = imgui.OnFrame(
 
 function onWindowMessage(msg, wparam, lparam)
     if (msg == 0x100 or msg == 0x101) and wparam == 0x1B then
+        if worldEditorActive then
+            consumeWindowMessage(true, false)
+            if msg == 0x100 then
+                if weEditingObj then
+                    cancelWorldEditorEdit()
+                elseif weGhostModel then
+                    weGhostModel = nil
+                    destroyWeGhost()
+                else
+                    stopWorldEditor()
+                end
+            end
+            return
+        end
         if gboxActive then
             consumeWindowMessage(true, false)
             gboxActive = false
@@ -27622,6 +29983,48 @@ function onWindowMessage(msg, wparam, lparam)
     end
 
     -- Колесо мыши во время осмотра - приближение/отдаление от объекта
+    if (msg == 0x100) and wparam == 0x5A and worldEditorActive
+    and (isKeyDown(0x11) or isKeyDown(0xA2) or isKeyDown(0xA3))
+    and not sampIsChatInputActive() and not sampIsDialogActive() then
+        if #weCreatedHistory > 0 then
+            local lastOid = table.remove(weCreatedHistory)
+            sampSendChat("/del " .. tostring(lastOid))
+            showToastQuick("Отмена (Ctrl+Z)", "Удалён объект #" .. tostring(lastOid))
+        else
+            showToastQuick("Отмена (Ctrl+Z)", "Нет созданных объектов для удаления")
+        end
+        consumeWindowMessage(true, false)
+        return
+    end
+    if msg == 0x20A and worldEditorActive then
+        local delta = bit.arshift(wparam, 16)
+        if isKeyDown(0x02) then
+            camHackSpeed = math.max(0.05, math.min(4.0, camHackSpeed * (delta > 0 and 1.2 or 0.83)))
+            consumeWindowMessage(true, false)
+            return
+        elseif weEditingObj then
+            if isKeyDown(0x11) or isKeyDown(0xA2) or isKeyDown(0xA3) then
+                local stepZ = isKeyDown(0x10) and 0.50 or (isKeyDown(0x12) and 0.05 or 0.15)
+                weEditingObj.offsetZ = (weEditingObj.offsetZ or 0.0) + (delta > 0 and stepZ or -stepZ)
+                weEditingObj.curZ = (weEditingObj.curZ or weEditingObj.origZ) + (delta > 0 and stepZ or -stepZ)
+            else
+                local step = isKeyDown(0x10) and 45.0 or (isKeyDown(0x12) and 1.0 or 15.0)
+                weEditingObj.rotDeltaZ = ((weEditingObj.rotDeltaZ or 0.0) + (delta > 0 and step or -step)) % 360
+            end
+            consumeWindowMessage(true, false)
+            return
+        elseif weGhostModel then
+            if isKeyDown(0x11) or isKeyDown(0xA2) or isKeyDown(0xA3) then
+                local stepZ = isKeyDown(0x10) and 0.50 or (isKeyDown(0x12) and 0.05 or 0.15)
+                weGhostOffsetZ = (weGhostOffsetZ or 0.0) + (delta > 0 and stepZ or -stepZ)
+            else
+                local step = isKeyDown(0x10) and 45.0 or (isKeyDown(0x12) and 1.0 or 15.0)
+                weGhostRotZ = (weGhostRotZ + (delta > 0 and step or -step)) % 360
+            end
+            consumeWindowMessage(true, false)
+            return
+        end
+    end
     if msg == 0x20A and prefabGhostActive then
         local delta = bit.arshift(wparam, 16)
         local step = isKeyDown(0x10) and 45.0 or (isKeyDown(0x12) and 1.0 or 15.0)
@@ -27687,6 +30090,8 @@ function main()
     applyFilter()
     sampRegisterChatCommand("truler", cmd_ruler)
     sampRegisterChatCommand("gbox", cmd_gbox)
+    sampRegisterChatCommand("meditor", startWorldEditor)
+    sampRegisterChatCommand("pgen", function() winOpen[0] = true; SwitchTab(19); selectedObj = nil end)
     sampRegisterChatCommand("grbox", cmd_gbox)
     sampRegisterChatCommand("drop", cmd_drop)
     sampRegisterChatCommand("dropo", cmd_drop)
