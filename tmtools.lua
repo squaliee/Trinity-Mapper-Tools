@@ -3,7 +3,7 @@
 --  AUTHOR BBBBBB-Bohdan Nominov | t.me/sigmasay
 -- ============================================================
 
-SCRIPT_VERSION      = "8.3"
+SCRIPT_VERSION      = "8.4"
 UPDATE_VERSION_URL  = "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/version.json"
 UPDATE_FALLBACK_URL = "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/tmtools-8.0.lua"
 
@@ -9264,7 +9264,8 @@ local function applyFilter()
 end
 
 local MAX_TEX_PER_FRAME  = 4
-local MAX_CACHED_TEXTURES = 2500
+local MAX_CACHED_TEXTURES = 160
+texRetryAfter = {}
 local texLoadedThisFrame = 0
 texLastUsed = texLastUsed or {}
 
@@ -9278,6 +9279,8 @@ local function loadTexInternal(id, isPreload)
         return textures[id]
     end
     if texFailed[id] then return nil end
+    local nowClock = os.clock()
+    if texRetryAfter and texRetryAfter[id] and nowClock < texRetryAfter[id] then return nil end
 
     if not imgui.IsInitialized() then return nil end
     if texLoadedThisFrame >= MAX_TEX_PER_FRAME then return nil end
@@ -9292,14 +9295,14 @@ local function loadTexInternal(id, isPreload)
     local ok, t = pcall(imgui.CreateTextureFromFile, path)
     if ok and t then
         textures[id] = t
-        local now = os.clock()
-        texLastUsed[id] = now
+        if texRetryAfter then texRetryAfter[id] = nil end
+        texLastUsed[id] = nowClock
         -- Предзагруженные заранее текстуры не должны ждать fade-in анимацию при открытии страницы
-        texLoadTimes[id] = isPreload and (now - 0.25) or now
+        texLoadTimes[id] = isPreload and (nowClock - 0.25) or nowClock
         return t
     end
-    -- Помечаем как failed и НЕ откатываем texLoadedThisFrame, чтобы не вешать FPS бесконечными попытками каждый кадр
-    texFailed[id] = true
+    -- Файл есть на диске, но D3D9 временно не смог загрузить: не вешаем FPS и даём повторить через 3 сек
+    if texRetryAfter then texRetryAfter[id] = nowClock + 3.0 end
     return nil
 end
 
@@ -13835,7 +13838,7 @@ local quickObjFrame = imgui.OnFrame(
         quickObjPosY = math.max(0, math.min(quickObjPosY, screenH - panelH))
         imgui.SetNextWindowPos(imgui.ImVec2(quickObjPosX, quickObjPosY), imgui.Cond.Always)
         imgui.SetNextWindowSize(imgui.ImVec2(panelW, panelH), imgui.Cond.Always)
-        imgui.Begin(u8"##quickobj", nil, imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoResize + imgui.WindowFlags.NoScrollbar + imgui.WindowFlags.NoMove)
+        imgui.Begin(u8"##quickobj", nil, imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoResize + imgui.WindowFlags.NoScrollbar + imgui.WindowFlags.NoMove + imgui.WindowFlags.NoFocusOnAppearing + imgui.WindowFlags.NoBringToFrontOnFocus)
             imgui.TextColored(imgui.GetStyle().Colors[imgui.Col.ButtonActive], fa.ICON_WRENCH .. u8" \xce\xe1\xfa\xe5\xea\xf2:")
             imgui.SameLine()
             if quickObjEditingId then
@@ -14415,7 +14418,7 @@ local quickGrpFrame = imgui.OnFrame(
         quickGrpPosY = math.max(0, math.min(quickGrpPosY, screenH - panelH))
         imgui.SetNextWindowPos(imgui.ImVec2(quickGrpPosX, quickGrpPosY), imgui.Cond.Always)
         imgui.SetNextWindowSize(imgui.ImVec2(panelW, panelH), imgui.Cond.Always)
-        imgui.Begin(u8"##quickgrp", nil, imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoResize + imgui.WindowFlags.NoScrollbar + imgui.WindowFlags.NoMove)
+        imgui.Begin(u8"##quickgrp", nil, imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoResize + imgui.WindowFlags.NoScrollbar + imgui.WindowFlags.NoMove + imgui.WindowFlags.NoFocusOnAppearing + imgui.WindowFlags.NoBringToFrontOnFocus)
             imgui.TextColored(imgui.GetStyle().Colors[imgui.Col.ButtonActive], fa.ICON_OBJECT_GROUP .. u8" \xc3\xf0\xf3\xef\xef\xe0:")
             imgui.SameLine()
             if quickGrpEditingId then
@@ -14524,7 +14527,7 @@ local quickTexFrame = imgui.OnFrame(
         end
         imgui.SetNextWindowPos(imgui.ImVec2(quickTexPosX, quickTexPosY), imgui.Cond.Always)
         imgui.SetNextWindowSize(imgui.ImVec2(180, 220), imgui.Cond.Always)
-        imgui.Begin(u8"##quicktex", nil, imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoResize + imgui.WindowFlags.NoScrollbar + imgui.WindowFlags.NoMove)
+        imgui.Begin(u8"##quicktex", nil, imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoResize + imgui.WindowFlags.NoScrollbar + imgui.WindowFlags.NoMove + imgui.WindowFlags.NoFocusOnAppearing + imgui.WindowFlags.NoBringToFrontOnFocus)
             local texId = ffi.string(mtSearchBuf)
             imgui.TextColored(imgui.GetStyle().Colors[imgui.Col.ButtonActive], u8"\xd2\xe5\xea\xf1\xf2\xf3\xf0\xe0:")
             imgui.SameLine()
@@ -14692,7 +14695,8 @@ local objScanFrame = imgui.OnFrame(
             imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoResize +
             imgui.WindowFlags.NoMove +
             imgui.WindowFlags.NoScrollbar +
-            imgui.WindowFlags.NoSavedSettings)
+            imgui.WindowFlags.NoSavedSettings +
+            imgui.WindowFlags.NoFocusOnAppearing + imgui.WindowFlags.NoBringToFrontOnFocus)
             local accent = accentColor()
             imgui.GetWindowDrawList():AddRectFilled(
                 imgui.ImVec2(boxX, boxY), imgui.ImVec2(boxX + 4, boxY + boxH),
@@ -26658,7 +26662,9 @@ do
             imgui.PushStyleColor(imgui.Col.WindowBg, imgui.ImVec4(0.06, 0.07, 0.09, 0.86))
             imgui.Begin("##stream_limits_hud", nil,
                 imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoResize +
-                imgui.WindowFlags.NoScrollbar + imgui.WindowFlags.NoSavedSettings)
+                imgui.WindowFlags.NoScrollbar + imgui.WindowFlags.NoSavedSettings +
+                imgui.WindowFlags.NoInputs + imgui.WindowFlags.NoNav +
+                imgui.WindowFlags.NoFocusOnAppearing + imgui.WindowFlags.NoBringToFrontOnFocus)
 
                 local col = imgui.ImVec4(0.25, 0.90, 0.45, 1.0)
                 if streamCount >= 900 then
@@ -28305,14 +28311,16 @@ local mainFrame = imgui.OnFrame(
                     end
                 end
                 table.sort(candidates, function(a, b) return a.t < b.t end)
-                local toDrop = totalCached - 400
+                local toDrop = totalCached - 100
                 for i = 1, math.min(toDrop, #candidates) do
                     local cid = candidates[i].id
                     if textures[cid] then
                         textures[cid] = nil
                         texLastUsed[cid] = nil
+                        texLoadTimes[cid] = nil
                     end
                 end
+                collectgarbage("collect")
             end
 
             lastPageIds = protectedIds
