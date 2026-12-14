@@ -3,7 +3,7 @@
 --  AUTHOR BBBBBB-Bohdan Nominov | t.me/sigmasay
 -- ============================================================
 
-SCRIPT_VERSION      = "8.4"
+SCRIPT_VERSION      = "8.5"
 UPDATE_VERSION_URL  = "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/version.json"
 UPDATE_FALLBACK_URL = "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/tmtools-8.0.lua"
 
@@ -5929,6 +5929,23 @@ function accentColorA(a)
     return imgui.ImVec4(c.x, c.y, c.z, a or 1.0)
 end
 
+function isLightTheme()
+    local t = THEMES and THEMES[currentTheme]
+    if not t or not t.WindowBg then return false end
+    local w = t.WindowBg
+    return (w.x * 0.299 + w.y * 0.587 + w.z * 0.114) > 0.55
+end
+
+function themeTextVec4(alpha)
+    local t = THEMES and THEMES[currentTheme]
+    local tx = (t and t.Text) or imgui.ImVec4(0.92, 0.92, 0.94, 1.0)
+    return imgui.ImVec4(tx.x, tx.y, tx.z, alpha or tx.w or 1.0)
+end
+
+function themeTextU32(alpha)
+    return imgui.GetColorU32Vec4(themeTextVec4(alpha))
+end
+
 -- [STAGE 2] СЕТЕВЫЕ И ГЕОМЕТРИЧЕСКИЕ ХЕЛПЕРЫ СМЕЩЕНИЙ
 -- ============================================================================
 function sendOffsetAxisSafe(cmdName, delta)
@@ -9817,6 +9834,366 @@ THEMES = {
         HeaderA  = imgui.ImVec4(0.62, 0.75, 0.38, 1.00),
         Separator= imgui.ImVec4(0.24, 0.29, 0.20, 1.00),
         Text     = imgui.ImVec4(0.93, 0.95, 0.90, 1.00),
+    },
+    snow = {
+        name     = u8"Белоснежная",
+        WindowBg = imgui.ImVec4(0.96, 0.97, 0.98, 0.98),
+        ChildBg  = imgui.ImVec4(0.91, 0.93, 0.96, 1.00),
+        FrameBg  = imgui.ImVec4(0.85, 0.88, 0.93, 1.00),
+        FrameBgH = imgui.ImVec4(0.78, 0.83, 0.90, 1.00),
+        ScrollBg = imgui.ImVec4(0.90, 0.92, 0.95, 1.00),
+        ScrollG  = imgui.ImVec4(0.56, 0.66, 0.82, 0.85),
+        ScrollGH = imgui.ImVec4(0.42, 0.56, 0.78, 1.00),
+        Button   = imgui.ImVec4(0.84, 0.88, 0.94, 1.00),
+        ButtonH  = imgui.ImVec4(0.70, 0.79, 0.92, 1.00),
+        ButtonA  = imgui.ImVec4(0.56, 0.69, 0.88, 1.00),
+        Header   = imgui.ImVec4(0.58, 0.70, 0.88, 0.35),
+        HeaderH  = imgui.ImVec4(0.58, 0.70, 0.88, 0.55),
+        HeaderA  = imgui.ImVec4(0.32, 0.52, 0.82, 1.00),
+        Separator= imgui.ImVec4(0.76, 0.80, 0.86, 1.00),
+        Text     = imgui.ImVec4(0.08, 0.09, 0.12, 1.00),
+    },
+    milk = {
+        name     = u8"Топлёное молоко",
+        WindowBg = imgui.ImVec4(0.97, 0.95, 0.91, 0.98),
+        ChildBg  = imgui.ImVec4(0.93, 0.90, 0.84, 1.00),
+        FrameBg  = imgui.ImVec4(0.88, 0.84, 0.77, 1.00),
+        FrameBgH = imgui.ImVec4(0.83, 0.78, 0.70, 1.00),
+        ScrollBg = imgui.ImVec4(0.91, 0.88, 0.82, 1.00),
+        ScrollG  = imgui.ImVec4(0.72, 0.56, 0.38, 0.80),
+        ScrollGH = imgui.ImVec4(0.64, 0.47, 0.28, 1.00),
+        Button   = imgui.ImVec4(0.87, 0.82, 0.75, 1.00),
+        ButtonH  = imgui.ImVec4(0.82, 0.71, 0.57, 1.00),
+        ButtonA  = imgui.ImVec4(0.75, 0.60, 0.43, 1.00),
+        Header   = imgui.ImVec4(0.76, 0.60, 0.42, 0.35),
+        HeaderH  = imgui.ImVec4(0.76, 0.60, 0.42, 0.55),
+        HeaderA  = imgui.ImVec4(0.66, 0.46, 0.25, 1.00),
+        Separator= imgui.ImVec4(0.80, 0.75, 0.67, 1.00),
+        Text     = imgui.ImVec4(0.12, 0.09, 0.07, 1.00),
+    },
+    sky_day = {
+        name     = u8"Дневное небо",
+        WindowBg = imgui.ImVec4(0.93, 0.96, 0.99, 0.98),
+        ChildBg  = imgui.ImVec4(0.87, 0.92, 0.98, 1.00),
+        FrameBg  = imgui.ImVec4(0.80, 0.88, 0.96, 1.00),
+        FrameBgH = imgui.ImVec4(0.72, 0.83, 0.95, 1.00),
+        ScrollBg = imgui.ImVec4(0.86, 0.91, 0.97, 1.00),
+        ScrollG  = imgui.ImVec4(0.36, 0.64, 0.92, 0.85),
+        ScrollGH = imgui.ImVec4(0.24, 0.55, 0.88, 1.00),
+        Button   = imgui.ImVec4(0.79, 0.87, 0.96, 1.00),
+        ButtonH  = imgui.ImVec4(0.62, 0.78, 0.95, 1.00),
+        ButtonA  = imgui.ImVec4(0.46, 0.69, 0.94, 1.00),
+        Header   = imgui.ImVec4(0.38, 0.65, 0.92, 0.35),
+        HeaderH  = imgui.ImVec4(0.38, 0.65, 0.92, 0.55),
+        HeaderA  = imgui.ImVec4(0.20, 0.52, 0.88, 1.00),
+        Separator= imgui.ImVec4(0.72, 0.81, 0.90, 1.00),
+        Text     = imgui.ImVec4(0.07, 0.10, 0.15, 1.00),
+    },
+    mint_ice = {
+        name     = u8"Светлая мята",
+        WindowBg = imgui.ImVec4(0.93, 0.98, 0.96, 0.98),
+        ChildBg  = imgui.ImVec4(0.87, 0.94, 0.91, 1.00),
+        FrameBg  = imgui.ImVec4(0.80, 0.90, 0.86, 1.00),
+        FrameBgH = imgui.ImVec4(0.72, 0.85, 0.80, 1.00),
+        ScrollBg = imgui.ImVec4(0.86, 0.93, 0.90, 1.00),
+        ScrollG  = imgui.ImVec4(0.28, 0.72, 0.60, 0.85),
+        ScrollGH = imgui.ImVec4(0.18, 0.64, 0.52, 1.00),
+        Button   = imgui.ImVec4(0.79, 0.89, 0.85, 1.00),
+        ButtonH  = imgui.ImVec4(0.58, 0.82, 0.74, 1.00),
+        ButtonA  = imgui.ImVec4(0.42, 0.74, 0.64, 1.00),
+        Header   = imgui.ImVec4(0.34, 0.74, 0.62, 0.35),
+        HeaderH  = imgui.ImVec4(0.34, 0.74, 0.62, 0.55),
+        HeaderA  = imgui.ImVec4(0.16, 0.60, 0.48, 1.00),
+        Separator= imgui.ImVec4(0.71, 0.83, 0.78, 1.00),
+        Text     = imgui.ImVec4(0.07, 0.12, 0.10, 1.00),
+    },
+    peach = {
+        name     = u8"Персиковый рассвет",
+        WindowBg = imgui.ImVec4(0.98, 0.94, 0.91, 0.98),
+        ChildBg  = imgui.ImVec4(0.95, 0.89, 0.85, 1.00),
+        FrameBg  = imgui.ImVec4(0.91, 0.83, 0.78, 1.00),
+        FrameBgH = imgui.ImVec4(0.87, 0.77, 0.70, 1.00),
+        ScrollBg = imgui.ImVec4(0.93, 0.87, 0.82, 1.00),
+        ScrollG  = imgui.ImVec4(0.88, 0.52, 0.40, 0.85),
+        ScrollGH = imgui.ImVec4(0.82, 0.42, 0.30, 1.00),
+        Button   = imgui.ImVec4(0.91, 0.82, 0.76, 1.00),
+        ButtonH  = imgui.ImVec4(0.90, 0.70, 0.60, 1.00),
+        ButtonA  = imgui.ImVec4(0.86, 0.58, 0.46, 1.00),
+        Header   = imgui.ImVec4(0.88, 0.54, 0.42, 0.35),
+        HeaderH  = imgui.ImVec4(0.88, 0.54, 0.42, 0.55),
+        HeaderA  = imgui.ImVec4(0.78, 0.38, 0.26, 1.00),
+        Separator= imgui.ImVec4(0.84, 0.75, 0.69, 1.00),
+        Text     = imgui.ImVec4(0.13, 0.08, 0.07, 1.00),
+    },
+    lavender_light = {
+        name     = u8"Светлая лаванда",
+        WindowBg = imgui.ImVec4(0.95, 0.94, 0.99, 0.98),
+        ChildBg  = imgui.ImVec4(0.90, 0.89, 0.96, 1.00),
+        FrameBg  = imgui.ImVec4(0.84, 0.82, 0.93, 1.00),
+        FrameBgH = imgui.ImVec4(0.78, 0.75, 0.89, 1.00),
+        ScrollBg = imgui.ImVec4(0.89, 0.87, 0.95, 1.00),
+        ScrollG  = imgui.ImVec4(0.54, 0.46, 0.84, 0.85),
+        ScrollGH = imgui.ImVec4(0.44, 0.36, 0.78, 1.00),
+        Button   = imgui.ImVec4(0.84, 0.81, 0.93, 1.00),
+        ButtonH  = imgui.ImVec4(0.72, 0.66, 0.89, 1.00),
+        ButtonA  = imgui.ImVec4(0.60, 0.52, 0.85, 1.00),
+        Header   = imgui.ImVec4(0.56, 0.48, 0.85, 0.35),
+        HeaderH  = imgui.ImVec4(0.56, 0.48, 0.85, 0.55),
+        HeaderA  = imgui.ImVec4(0.42, 0.32, 0.76, 1.00),
+        Separator= imgui.ImVec4(0.76, 0.74, 0.86, 1.00),
+        Text     = imgui.ImVec4(0.10, 0.08, 0.15, 1.00),
+    },
+    pistachio = {
+        name     = u8"Фисташка",
+        WindowBg = imgui.ImVec4(0.94, 0.97, 0.92, 0.98),
+        ChildBg  = imgui.ImVec4(0.89, 0.93, 0.86, 1.00),
+        FrameBg  = imgui.ImVec4(0.83, 0.89, 0.79, 1.00),
+        FrameBgH = imgui.ImVec4(0.76, 0.84, 0.71, 1.00),
+        ScrollBg = imgui.ImVec4(0.88, 0.92, 0.85, 1.00),
+        ScrollG  = imgui.ImVec4(0.46, 0.70, 0.32, 0.85),
+        ScrollGH = imgui.ImVec4(0.36, 0.62, 0.24, 1.00),
+        Button   = imgui.ImVec4(0.82, 0.88, 0.78, 1.00),
+        ButtonH  = imgui.ImVec4(0.68, 0.81, 0.58, 1.00),
+        ButtonA  = imgui.ImVec4(0.55, 0.73, 0.42, 1.00),
+        Header   = imgui.ImVec4(0.48, 0.70, 0.34, 0.35),
+        HeaderH  = imgui.ImVec4(0.48, 0.70, 0.34, 0.55),
+        HeaderA  = imgui.ImVec4(0.34, 0.56, 0.20, 1.00),
+        Separator= imgui.ImVec4(0.74, 0.81, 0.70, 1.00),
+        Text     = imgui.ImVec4(0.09, 0.12, 0.07, 1.00),
+    },
+    rose_quartz = {
+        name     = u8"Розовый кварц",
+        WindowBg = imgui.ImVec4(0.98, 0.93, 0.95, 0.98),
+        ChildBg  = imgui.ImVec4(0.95, 0.88, 0.91, 1.00),
+        FrameBg  = imgui.ImVec4(0.91, 0.81, 0.86, 1.00),
+        FrameBgH = imgui.ImVec4(0.86, 0.74, 0.80, 1.00),
+        ScrollBg = imgui.ImVec4(0.93, 0.86, 0.89, 1.00),
+        ScrollG  = imgui.ImVec4(0.82, 0.44, 0.58, 0.85),
+        ScrollGH = imgui.ImVec4(0.74, 0.34, 0.49, 1.00),
+        Button   = imgui.ImVec4(0.90, 0.80, 0.85, 1.00),
+        ButtonH  = imgui.ImVec4(0.86, 0.64, 0.74, 1.00),
+        ButtonA  = imgui.ImVec4(0.80, 0.50, 0.63, 1.00),
+        Header   = imgui.ImVec4(0.82, 0.46, 0.60, 0.35),
+        HeaderH  = imgui.ImVec4(0.82, 0.46, 0.60, 0.55),
+        HeaderA  = imgui.ImVec4(0.70, 0.30, 0.46, 1.00),
+        Separator= imgui.ImVec4(0.84, 0.73, 0.78, 1.00),
+        Text     = imgui.ImVec4(0.14, 0.08, 0.10, 1.00),
+    },
+    sand = {
+        name     = u8"Песчаный берег",
+        WindowBg = imgui.ImVec4(0.96, 0.94, 0.88, 0.98),
+        ChildBg  = imgui.ImVec4(0.92, 0.89, 0.81, 1.00),
+        FrameBg  = imgui.ImVec4(0.87, 0.83, 0.73, 1.00),
+        FrameBgH = imgui.ImVec4(0.82, 0.77, 0.65, 1.00),
+        ScrollBg = imgui.ImVec4(0.90, 0.87, 0.78, 1.00),
+        ScrollG  = imgui.ImVec4(0.78, 0.62, 0.24, 0.85),
+        ScrollGH = imgui.ImVec4(0.70, 0.54, 0.16, 1.00),
+        Button   = imgui.ImVec4(0.86, 0.82, 0.72, 1.00),
+        ButtonH  = imgui.ImVec4(0.84, 0.74, 0.48, 1.00),
+        ButtonA  = imgui.ImVec4(0.78, 0.64, 0.32, 1.00),
+        Header   = imgui.ImVec4(0.80, 0.64, 0.28, 0.35),
+        HeaderH  = imgui.ImVec4(0.80, 0.64, 0.28, 0.55),
+        HeaderA  = imgui.ImVec4(0.68, 0.50, 0.14, 1.00),
+        Separator= imgui.ImVec4(0.79, 0.75, 0.65, 1.00),
+        Text     = imgui.ImVec4(0.12, 0.10, 0.06, 1.00),
+    },
+    silver_paper = {
+        name     = u8"Бумага",
+        WindowBg = imgui.ImVec4(0.94, 0.94, 0.94, 0.98),
+        ChildBg  = imgui.ImVec4(0.89, 0.89, 0.90, 1.00),
+        FrameBg  = imgui.ImVec4(0.83, 0.83, 0.84, 1.00),
+        FrameBgH = imgui.ImVec4(0.76, 0.77, 0.78, 1.00),
+        ScrollBg = imgui.ImVec4(0.87, 0.87, 0.88, 1.00),
+        ScrollG  = imgui.ImVec4(0.46, 0.49, 0.54, 0.85),
+        ScrollGH = imgui.ImVec4(0.34, 0.37, 0.42, 1.00),
+        Button   = imgui.ImVec4(0.82, 0.82, 0.84, 1.00),
+        ButtonH  = imgui.ImVec4(0.70, 0.72, 0.75, 1.00),
+        ButtonA  = imgui.ImVec4(0.58, 0.60, 0.64, 1.00),
+        Header   = imgui.ImVec4(0.48, 0.50, 0.54, 0.30),
+        HeaderH  = imgui.ImVec4(0.48, 0.50, 0.54, 0.50),
+        HeaderA  = imgui.ImVec4(0.32, 0.35, 0.40, 1.00),
+        Separator= imgui.ImVec4(0.74, 0.74, 0.76, 1.00),
+        Text     = imgui.ImVec4(0.07, 0.07, 0.08, 1.00),
+    },
+    cobalt = {
+        name     = u8"Кобальт",
+        WindowBg = imgui.ImVec4(0.05, 0.07, 0.14, 0.97),
+        ChildBg  = imgui.ImVec4(0.08, 0.11, 0.20, 1.00),
+        FrameBg  = imgui.ImVec4(0.12, 0.16, 0.28, 1.00),
+        FrameBgH = imgui.ImVec4(0.16, 0.22, 0.36, 1.00),
+        ScrollBg = imgui.ImVec4(0.04, 0.05, 0.10, 1.00),
+        ScrollG  = imgui.ImVec4(0.20, 0.44, 0.92, 0.80),
+        ScrollGH = imgui.ImVec4(0.28, 0.54, 0.98, 1.00),
+        Button   = imgui.ImVec4(0.13, 0.18, 0.31, 1.00),
+        ButtonH  = imgui.ImVec4(0.20, 0.44, 0.92, 0.90),
+        ButtonA  = imgui.ImVec4(0.26, 0.52, 0.98, 1.00),
+        Header   = imgui.ImVec4(0.20, 0.44, 0.92, 0.40),
+        HeaderH  = imgui.ImVec4(0.20, 0.44, 0.92, 0.65),
+        HeaderA  = imgui.ImVec4(0.24, 0.48, 0.96, 1.00),
+        Separator= imgui.ImVec4(0.18, 0.24, 0.40, 1.00),
+        Text     = imgui.ImVec4(0.90, 0.93, 1.00, 1.00),
+    },
+    plum = {
+        name     = u8"Спелая слива",
+        WindowBg = imgui.ImVec4(0.09, 0.05, 0.08, 0.97),
+        ChildBg  = imgui.ImVec4(0.14, 0.08, 0.12, 1.00),
+        FrameBg  = imgui.ImVec4(0.20, 0.11, 0.18, 1.00),
+        FrameBgH = imgui.ImVec4(0.27, 0.15, 0.24, 1.00),
+        ScrollBg = imgui.ImVec4(0.06, 0.03, 0.06, 1.00),
+        ScrollG  = imgui.ImVec4(0.64, 0.20, 0.46, 0.80),
+        ScrollGH = imgui.ImVec4(0.76, 0.26, 0.56, 1.00),
+        Button   = imgui.ImVec4(0.22, 0.12, 0.19, 1.00),
+        ButtonH  = imgui.ImVec4(0.64, 0.20, 0.46, 0.90),
+        ButtonA  = imgui.ImVec4(0.74, 0.26, 0.54, 1.00),
+        Header   = imgui.ImVec4(0.64, 0.20, 0.46, 0.40),
+        HeaderH  = imgui.ImVec4(0.64, 0.20, 0.46, 0.65),
+        HeaderA  = imgui.ImVec4(0.68, 0.22, 0.50, 1.00),
+        Separator= imgui.ImVec4(0.32, 0.18, 0.28, 1.00),
+        Text     = imgui.ImVec4(0.95, 0.90, 0.94, 1.00),
+    },
+    emerald = {
+        name     = u8"Изумруд",
+        WindowBg = imgui.ImVec4(0.04, 0.09, 0.07, 0.97),
+        ChildBg  = imgui.ImVec4(0.07, 0.14, 0.11, 1.00),
+        FrameBg  = imgui.ImVec4(0.10, 0.20, 0.16, 1.00),
+        FrameBgH = imgui.ImVec4(0.14, 0.27, 0.22, 1.00),
+        ScrollBg = imgui.ImVec4(0.03, 0.06, 0.05, 1.00),
+        ScrollG  = imgui.ImVec4(0.10, 0.66, 0.42, 0.80),
+        ScrollGH = imgui.ImVec4(0.14, 0.78, 0.50, 1.00),
+        Button   = imgui.ImVec4(0.11, 0.22, 0.17, 1.00),
+        ButtonH  = imgui.ImVec4(0.10, 0.66, 0.42, 0.90),
+        ButtonA  = imgui.ImVec4(0.14, 0.76, 0.50, 1.00),
+        Header   = imgui.ImVec4(0.10, 0.66, 0.42, 0.40),
+        HeaderH  = imgui.ImVec4(0.10, 0.66, 0.42, 0.65),
+        HeaderA  = imgui.ImVec4(0.12, 0.70, 0.46, 1.00),
+        Separator= imgui.ImVec4(0.16, 0.34, 0.26, 1.00),
+        Text     = imgui.ImVec4(0.89, 0.96, 0.93, 1.00),
+    },
+    terracotta = {
+        name     = u8"Терракота",
+        WindowBg = imgui.ImVec4(0.10, 0.06, 0.05, 0.97),
+        ChildBg  = imgui.ImVec4(0.15, 0.10, 0.08, 1.00),
+        FrameBg  = imgui.ImVec4(0.22, 0.14, 0.11, 1.00),
+        FrameBgH = imgui.ImVec4(0.29, 0.19, 0.15, 1.00),
+        ScrollBg = imgui.ImVec4(0.07, 0.04, 0.03, 1.00),
+        ScrollG  = imgui.ImVec4(0.76, 0.34, 0.22, 0.80),
+        ScrollGH = imgui.ImVec4(0.86, 0.42, 0.28, 1.00),
+        Button   = imgui.ImVec4(0.24, 0.16, 0.13, 1.00),
+        ButtonH  = imgui.ImVec4(0.76, 0.34, 0.22, 0.90),
+        ButtonA  = imgui.ImVec4(0.84, 0.40, 0.26, 1.00),
+        Header   = imgui.ImVec4(0.76, 0.34, 0.22, 0.40),
+        HeaderH  = imgui.ImVec4(0.76, 0.34, 0.22, 0.65),
+        HeaderA  = imgui.ImVec4(0.80, 0.36, 0.24, 1.00),
+        Separator= imgui.ImVec4(0.36, 0.22, 0.18, 1.00),
+        Text     = imgui.ImVec4(0.96, 0.91, 0.88, 1.00),
+    },
+    violet_dusk = {
+        name     = u8"Сумерки",
+        WindowBg = imgui.ImVec4(0.07, 0.06, 0.12, 0.97),
+        ChildBg  = imgui.ImVec4(0.11, 0.09, 0.18, 1.00),
+        FrameBg  = imgui.ImVec4(0.16, 0.13, 0.26, 1.00),
+        FrameBgH = imgui.ImVec4(0.22, 0.18, 0.34, 1.00),
+        ScrollBg = imgui.ImVec4(0.05, 0.04, 0.09, 1.00),
+        ScrollG  = imgui.ImVec4(0.58, 0.36, 0.84, 0.80),
+        ScrollGH = imgui.ImVec4(0.68, 0.46, 0.94, 1.00),
+        Button   = imgui.ImVec4(0.18, 0.15, 0.28, 1.00),
+        ButtonH  = imgui.ImVec4(0.58, 0.36, 0.84, 0.90),
+        ButtonA  = imgui.ImVec4(0.66, 0.44, 0.92, 1.00),
+        Header   = imgui.ImVec4(0.58, 0.36, 0.84, 0.40),
+        HeaderH  = imgui.ImVec4(0.58, 0.36, 0.84, 0.65),
+        HeaderA  = imgui.ImVec4(0.62, 0.40, 0.88, 1.00),
+        Separator= imgui.ImVec4(0.26, 0.22, 0.40, 1.00),
+        Text     = imgui.ImVec4(0.93, 0.91, 0.98, 1.00),
+    },
+    bronze = {
+        name     = u8"Бронза",
+        WindowBg = imgui.ImVec4(0.09, 0.07, 0.05, 0.97),
+        ChildBg  = imgui.ImVec4(0.13, 0.11, 0.08, 1.00),
+        FrameBg  = imgui.ImVec4(0.19, 0.16, 0.11, 1.00),
+        FrameBgH = imgui.ImVec4(0.26, 0.21, 0.15, 1.00),
+        ScrollBg = imgui.ImVec4(0.06, 0.05, 0.03, 1.00),
+        ScrollG  = imgui.ImVec4(0.70, 0.48, 0.24, 0.80),
+        ScrollGH = imgui.ImVec4(0.80, 0.56, 0.30, 1.00),
+        Button   = imgui.ImVec4(0.21, 0.17, 0.12, 1.00),
+        ButtonH  = imgui.ImVec4(0.70, 0.48, 0.24, 0.90),
+        ButtonA  = imgui.ImVec4(0.78, 0.55, 0.28, 1.00),
+        Header   = imgui.ImVec4(0.70, 0.48, 0.24, 0.40),
+        HeaderH  = imgui.ImVec4(0.70, 0.48, 0.24, 0.65),
+        HeaderA  = imgui.ImVec4(0.74, 0.52, 0.26, 1.00),
+        Separator= imgui.ImVec4(0.32, 0.26, 0.18, 1.00),
+        Text     = imgui.ImVec4(0.95, 0.92, 0.86, 1.00),
+    },
+    ruby = {
+        name     = u8"Рубин",
+        WindowBg = imgui.ImVec4(0.09, 0.04, 0.06, 0.97),
+        ChildBg  = imgui.ImVec4(0.14, 0.06, 0.09, 1.00),
+        FrameBg  = imgui.ImVec4(0.20, 0.09, 0.14, 1.00),
+        FrameBgH = imgui.ImVec4(0.28, 0.12, 0.19, 1.00),
+        ScrollBg = imgui.ImVec4(0.06, 0.02, 0.04, 1.00),
+        ScrollG  = imgui.ImVec4(0.82, 0.14, 0.34, 0.80),
+        ScrollGH = imgui.ImVec4(0.92, 0.20, 0.42, 1.00),
+        Button   = imgui.ImVec4(0.22, 0.10, 0.15, 1.00),
+        ButtonH  = imgui.ImVec4(0.82, 0.14, 0.34, 0.90),
+        ButtonA  = imgui.ImVec4(0.90, 0.20, 0.40, 1.00),
+        Header   = imgui.ImVec4(0.82, 0.14, 0.34, 0.40),
+        HeaderH  = imgui.ImVec4(0.82, 0.14, 0.34, 0.65),
+        HeaderA  = imgui.ImVec4(0.86, 0.16, 0.38, 1.00),
+        Separator= imgui.ImVec4(0.35, 0.14, 0.22, 1.00),
+        Text     = imgui.ImVec4(0.97, 0.90, 0.92, 1.00),
+    },
+    lagoon = {
+        name     = u8"Лагуна",
+        WindowBg = imgui.ImVec4(0.04, 0.08, 0.10, 0.97),
+        ChildBg  = imgui.ImVec4(0.06, 0.13, 0.16, 1.00),
+        FrameBg  = imgui.ImVec4(0.09, 0.19, 0.23, 1.00),
+        FrameBgH = imgui.ImVec4(0.13, 0.26, 0.31, 1.00),
+        ScrollBg = imgui.ImVec4(0.03, 0.06, 0.07, 1.00),
+        ScrollG  = imgui.ImVec4(0.14, 0.64, 0.76, 0.80),
+        ScrollGH = imgui.ImVec4(0.20, 0.76, 0.88, 1.00),
+        Button   = imgui.ImVec4(0.10, 0.21, 0.26, 1.00),
+        ButtonH  = imgui.ImVec4(0.14, 0.64, 0.76, 0.90),
+        ButtonA  = imgui.ImVec4(0.18, 0.74, 0.86, 1.00),
+        Header   = imgui.ImVec4(0.14, 0.64, 0.76, 0.40),
+        HeaderH  = imgui.ImVec4(0.14, 0.64, 0.76, 0.65),
+        HeaderA  = imgui.ImVec4(0.16, 0.68, 0.80, 1.00),
+        Separator= imgui.ImVec4(0.15, 0.32, 0.38, 1.00),
+        Text     = imgui.ImVec4(0.89, 0.96, 0.98, 1.00),
+    },
+    obsidian = {
+        name     = u8"Обсидиан",
+        WindowBg = imgui.ImVec4(0.05, 0.05, 0.08, 0.98),
+        ChildBg  = imgui.ImVec4(0.09, 0.09, 0.13, 1.00),
+        FrameBg  = imgui.ImVec4(0.14, 0.14, 0.20, 1.00),
+        FrameBgH = imgui.ImVec4(0.19, 0.20, 0.28, 1.00),
+        ScrollBg = imgui.ImVec4(0.03, 0.03, 0.05, 1.00),
+        ScrollG  = imgui.ImVec4(0.42, 0.45, 0.66, 0.80),
+        ScrollGH = imgui.ImVec4(0.52, 0.55, 0.78, 1.00),
+        Button   = imgui.ImVec4(0.15, 0.16, 0.22, 1.00),
+        ButtonH  = imgui.ImVec4(0.42, 0.45, 0.66, 0.90),
+        ButtonA  = imgui.ImVec4(0.50, 0.54, 0.76, 1.00),
+        Header   = imgui.ImVec4(0.42, 0.45, 0.66, 0.40),
+        HeaderH  = imgui.ImVec4(0.42, 0.45, 0.66, 0.65),
+        HeaderA  = imgui.ImVec4(0.46, 0.49, 0.72, 1.00),
+        Separator= imgui.ImVec4(0.22, 0.23, 0.32, 1.00),
+        Text     = imgui.ImVec4(0.91, 0.92, 0.96, 1.00),
+    },
+    sunset = {
+        name     = u8"Закат",
+        WindowBg = imgui.ImVec4(0.10, 0.05, 0.07, 0.97),
+        ChildBg  = imgui.ImVec4(0.15, 0.08, 0.10, 1.00),
+        FrameBg  = imgui.ImVec4(0.22, 0.12, 0.14, 1.00),
+        FrameBgH = imgui.ImVec4(0.29, 0.16, 0.18, 1.00),
+        ScrollBg = imgui.ImVec4(0.07, 0.03, 0.05, 1.00),
+        ScrollG  = imgui.ImVec4(0.90, 0.46, 0.16, 0.80),
+        ScrollGH = imgui.ImVec4(0.98, 0.54, 0.22, 1.00),
+        Button   = imgui.ImVec4(0.24, 0.13, 0.15, 1.00),
+        ButtonH  = imgui.ImVec4(0.90, 0.46, 0.16, 0.90),
+        ButtonA  = imgui.ImVec4(0.96, 0.54, 0.20, 1.00),
+        Header   = imgui.ImVec4(0.90, 0.46, 0.16, 0.40),
+        HeaderH  = imgui.ImVec4(0.90, 0.46, 0.16, 0.65),
+        HeaderA  = imgui.ImVec4(0.92, 0.48, 0.18, 1.00),
+        Separator= imgui.ImVec4(0.36, 0.20, 0.22, 1.00),
+        Text     = imgui.ImVec4(0.97, 0.92, 0.89, 1.00),
     }
 }
 
@@ -9876,6 +10253,10 @@ local function applyTheme(key)
     c[imgui.Col.HeaderActive]         = t.HeaderA
     c[imgui.Col.Separator]            = t.Separator
     c[imgui.Col.Text]                 = t.Text
+    c[imgui.Col.TextDisabled]         = imgui.ImVec4(t.Text.x, t.Text.y, t.Text.z, 0.55)
+    c[imgui.Col.PopupBg]              = t.ChildBg
+    c[imgui.Col.MenuBarBg]            = t.ChildBg
+    c[imgui.Col.TextSelectedBg]       = imgui.ImVec4(t.ButtonA.x, t.ButtonA.y, t.ButtonA.z, 0.35)
     
     -- Дополняем современные элементы интерфейса (наследуем от существующих цветов)
     c[imgui.Col.TitleBg]              = t.ChildBg
@@ -10064,8 +10445,8 @@ function renderTabObjControl()
 
                         local tx = ix + iw + 10
                         dlL:PushClipRect(imgui.ImVec2(tx, rp.y), imgui.ImVec2(rp.x + rowW - 8, rp.y + rowH), true)
-                        dlL:AddText(imgui.ImVec2(tx, rp.y + 8), isSel and acU32 or 0xFFFFFFFF, u8("#" .. tostring(item.id) .. "  |  Модель #" .. tostring(item.modelId)))
-                        dlL:AddText(imgui.ImVec2(tx, rp.y + 28), 0xAAFFFFFF, safeU8(tostring(item.modelName or "") .. "  •  " .. tostring(item.dist or "?") .. " м"))
+                        dlL:AddText(imgui.ImVec2(tx, rp.y + 8), isSel and acU32 or themeTextU32(0.95), u8("#" .. tostring(item.id) .. "  |  Модель #" .. tostring(item.modelId)))
+                        dlL:AddText(imgui.ImVec2(tx, rp.y + 28), themeTextU32(0.65), safeU8(tostring(item.modelName or "") .. "  •  " .. tostring(item.dist or "?") .. " м"))
                         dlL:PopClipRect()
                     end
                 end
@@ -11367,7 +11748,7 @@ function renderTabGroupControl()
                                 imgui.SetCursorScreenPos(imgui.ImVec2(tx, p.y + 10))
                                 imgui.TextColored(ac, u8("IDX #" .. tostring(item.id)))
                                 imgui.SameLine(0, 8)
-                                imgui.TextColored(imgui.ImVec4(0.92, 0.92, 0.95, 1.0), u8("Модель: #" .. tostring(item.modelId)))
+                                imgui.TextColored(themeTextVec4(0.95), u8("Модель: #" .. tostring(item.modelId)))
                                 imgui.SetCursorScreenPos(imgui.ImVec2(tx, p.y + 33))
                                 imgui.TextColored(imgui.ImVec4(0.65, 0.65, 0.70, 1.0), u8(item.modelName .. "  (" .. tostring(item.dist) .. " м)"))
 
@@ -12139,11 +12520,7 @@ end
 otextTriedMainMenu = {}
 
 function otextDebug(line)
-    local f = io.open(getWorkingDirectory() .. "\\TMT-otext-debug.txt", "a")
-    if f then
-        f:write(os.date("%H:%M:%S") .. string.format(".%03d ", math.floor((os.clock() % 1) * 1000)) .. tostring(line) .. "\n")
-        f:close()
-    end
+    -- Отключено: больше не создаём TMT-otext-debug.txt
 end
 
 function getOtextRowText(cleanText, row)
@@ -14856,7 +15233,7 @@ local objScanFrame = imgui.OnFrame(
                             dispTex = "нет"
                         end
                         local lineStr = string.format("Мат #%s: Текстура %s | Цвет %s", tostring(m.mat), dispTex, tostring(m.color or "0"))
-                        imgui.TextColored(imgui.ImVec4(0.92, 0.92, 0.95, 1.0), u8(lineStr))
+                        imgui.TextColored(themeTextVec4(0.95), u8(lineStr))
                     end
                 end
                 imgui.Separator()
@@ -15149,7 +15526,7 @@ function renderObjListContent(isEmbedded)
                             imgui.SetCursorScreenPos(imgui.ImVec2(textX, p.y + 12))
                             imgui.TextColored(accent4, u8("IDX #" .. tostring(item.id)))
                             imgui.SameLine(0, 10)
-                            imgui.TextColored(imgui.ImVec4(0.90, 0.90, 0.92, 1.0), u8("ID модели: #" .. tostring(item.modelId)))
+                            imgui.TextColored(themeTextVec4(0.95), u8("ID модели: #" .. tostring(item.modelId)))
                             if item.group then
                                 imgui.SameLine(0, 10)
                                 imgui.TextColored(imgui.ImVec4(0.75, 0.65, 1.0, 1.0), u8("(Группа #" .. tostring(item.group) .. ")"))
@@ -15268,7 +15645,7 @@ function renderObjListContent(isEmbedded)
                             imgui.SetCursorScreenPos(imgui.ImVec2(p.x + 8, p.y + 118))
                             local nameTrimmed = item.modelName
                             if #nameTrimmed > 20 then nameTrimmed = nameTrimmed:sub(1, 18) .. ".." end
-                            imgui.TextColored(imgui.ImVec4(0.92, 0.92, 0.94, 1.0), u8(nameTrimmed))
+                            imgui.TextColored(themeTextVec4(0.95), u8(nameTrimmed))
 
                             -- ID модели + дистанция
                             imgui.SetCursorScreenPos(imgui.ImVec2(p.x + 8, p.y + 138))
@@ -15836,7 +16213,7 @@ toastFrame = imgui.OnFrame(
             imgui.BeginGroup()
                 imgui.TextColored(accentColor(), safeU8("TMT Mapper"))
                 imgui.Spacing()
-                imgui.TextColored(imgui.ImVec4(0.95, 0.95, 0.95, 1.0), titleStr)
+                imgui.TextColored(themeTextVec4(0.95), titleStr)
                 if subStr ~= "" then
                     imgui.PushTextWrapPos(imgui.GetCursorPosX() + contentAreaW)
                     imgui.TextColored(imgui.ImVec4(0.68, 0.68, 0.68, 1.0), subStr)
@@ -16749,7 +17126,7 @@ end
                 imgui.SameLine(0, 4)
                 imgui.TextColored(imgui.ImVec4(0.50, 0.50, 0.50, 1.0), "|")
                 imgui.SameLine(0, 4)
-                imgui.TextColored(imgui.ImVec4(0.92, 0.92, 0.92, 1.0), obj.name)
+                imgui.TextColored(themeTextVec4(0.95), obj.name)
                 imgui.PopTextWrapPos()
                 imgui.SetWindowFontScale(1.0)
             imgui.EndGroup()
@@ -16896,7 +17273,7 @@ local function renderTabFavorites()
             local pw = math.max(22, cntSz.x + 10)
             dlS:AddRectFilled(imgui.ImVec2(cp.x + sbW - pw - 6, cp.y + 8), imgui.ImVec2(cp.x + sbW - 6, cp.y + 26),
                 isSel and imgui.GetColorU32Vec4(imgui.ImVec4(ac.x, ac.y, ac.z, 0.30)) or 0x22FFFFFF, 9.0)
-            dlS:AddText(imgui.ImVec2(cp.x + sbW - pw - 6 + (pw - cntSz.x) * 0.5, cp.y + 10), 0xFFFFFFFF, cntStr)
+            dlS:AddText(imgui.ImVec2(cp.x + sbW - pw - 6 + (pw - cntSz.x) * 0.5, cp.y + 10), themeTextU32(0.95), cntStr)
 
             local lblX = cp.x + 10
             dlS:PushClipRect(imgui.ImVec2(lblX, cp.y), imgui.ImVec2(cp.x + sbW - pw - 10, cp.y + itemH), true)
@@ -17212,7 +17589,7 @@ local function renderTabMaps()
             local pw = math.max(22, cntSz.x + 10)
             dlS:AddRectFilled(imgui.ImVec2(cp.x + sbW - pw - 6, cp.y + 8), imgui.ImVec2(cp.x + sbW - 6, cp.y + 26),
                 isSel and imgui.GetColorU32Vec4(imgui.ImVec4(ac.x, ac.y, ac.z, 0.30)) or 0x22FFFFFF, 9.0)
-            dlS:AddText(imgui.ImVec2(cp.x + sbW - pw - 6 + (pw - cntSz.x) * 0.5, cp.y + 10), 0xFFFFFFFF, cntStr)
+            dlS:AddText(imgui.ImVec2(cp.x + sbW - pw - 6 + (pw - cntSz.x) * 0.5, cp.y + 10), themeTextU32(0.95), cntStr)
 
             local lblX = cp.x + 10
             dlS:PushClipRect(imgui.ImVec2(lblX, cp.y), imgui.ImVec2(cp.x + sbW - pw - 10, cp.y + itemH), true)
@@ -17640,7 +18017,7 @@ local function renderTabRecent()
                 imgui.SameLine(0, 4)
                 imgui.TextColored(imgui.ImVec4(0.50, 0.50, 0.50, 1.0), "|")
                 imgui.SameLine(0, 4)
-                imgui.TextColored(imgui.ImVec4(0.92, 0.92, 0.92, 1.0), obj.name)
+                imgui.TextColored(themeTextVec4(0.95), obj.name)
                 imgui.PopTextWrapPos()
             imgui.EndGroup()
 
@@ -18687,7 +19064,7 @@ local function renderTabFavTextures()
             local pw = math.max(22, cntSz.x + 10)
             dlS:AddRectFilled(imgui.ImVec2(cp.x + sbW - pw - 6, cp.y + 8), imgui.ImVec2(cp.x + sbW - 6, cp.y + 26),
                 isSel and imgui.GetColorU32Vec4(imgui.ImVec4(ac.x, ac.y, ac.z, 0.30)) or 0x22FFFFFF, 9.0)
-            dlS:AddText(imgui.ImVec2(cp.x + sbW - pw - 6 + (pw - cntSz.x) * 0.5, cp.y + 10), 0xFFFFFFFF, cntStr)
+            dlS:AddText(imgui.ImVec2(cp.x + sbW - pw - 6 + (pw - cntSz.x) * 0.5, cp.y + 10), themeTextU32(0.95), cntStr)
 
             local lblX = cp.x + 10
             dlS:PushClipRect(imgui.ImVec2(lblX, cp.y), imgui.ImVec2(cp.x + sbW - pw - 10, cp.y + itemH), true)
@@ -18773,7 +19150,7 @@ local function renderTabFavTextures()
                     local textX = p.x + 82
                     imgui.SetCursorScreenPos(imgui.ImVec2(textX, p.y + 10))
                     imgui.PushTextWrapPos(p.x + CARD_W - 8)
-                    imgui.TextColored(imgui.ImVec4(1.0, 1.0, 1.0, 1.0), safeU8(t.name or "Текстура"))
+                    imgui.TextColored(themeTextVec4(0.95), safeU8(t.name or "Текстура"))
                     imgui.PopTextWrapPos()
 
                     imgui.SetCursorScreenPos(imgui.ImVec2(textX, p.y + 32))
@@ -19982,7 +20359,7 @@ local function renderTabScripts()
                         end
 
                         local lblSz = imgui.CalcTextSize(t.name)
-                        dlC:AddText(imgui.ImVec2(cp.x + (cw3 - lblSz.x) * 0.5, cp.y + 104), isSel and 0xFFFFFFFF or 0xFFD8DEE9, t.name)
+                        dlC:AddText(imgui.ImVec2(cp.x + (cw3 - lblSz.x) * 0.5, cp.y + 104), themeTextU32(isSel and 1.0 or 0.88), t.name)
                         local codeSz = imgui.CalcTextSize(t.code)
                         dlC:AddText(imgui.ImVec2(cp.x + (cw3 - codeSz.x) * 0.5, cp.y + 123), imgui.GetColorU32Vec4(t.color), t.code)
                     imgui.EndGroup()
@@ -20102,7 +20479,7 @@ local function renderTabScripts()
             local pw = math.max(22, cntSz.x + 10)
             dlS:AddRectFilled(imgui.ImVec2(cp.x + sbW - pw - 6, cp.y + 8), imgui.ImVec2(cp.x + sbW - 6, cp.y + 26),
                 isSel and imgui.GetColorU32Vec4(imgui.ImVec4(ac.x, ac.y, ac.z, 0.30)) or 0x22FFFFFF, 9.0)
-            dlS:AddText(imgui.ImVec2(cp.x + sbW - pw - 6 + (pw - cntSz.x) * 0.5, cp.y + 10), 0xFFFFFFFF, cntStr)
+            dlS:AddText(imgui.ImVec2(cp.x + sbW - pw - 6 + (pw - cntSz.x) * 0.5, cp.y + 10), themeTextU32(0.95), cntStr)
 
             local lblX = cp.x + 10
             dlS:PushClipRect(imgui.ImVec2(lblX, cp.y), imgui.ImVec2(cp.x + sbW - pw - 10, cp.y + itemH), true)
@@ -20163,7 +20540,7 @@ local function renderTabScripts()
                     imgui.TextColored(ac, fa.ICON_CODE)
                     imgui.SameLine(0, 8)
                     imgui.PushTextWrapPos(p.x + CARD_W - 10)
-                    imgui.TextColored(imgui.ImVec4(1.0, 1.0, 1.0, 1.0), safeU8(s.name))
+                    imgui.TextColored(themeTextVec4(0.95), safeU8(s.name))
                     imgui.PopTextWrapPos()
 
                     imgui.SetCursorScreenPos(imgui.ImVec2(p.x + 12, p.y + 34))
@@ -20324,7 +20701,7 @@ local function renderHotkeyRow(id, label, help, displayBuf, isWaitingFn, setWait
         local rightBlockW = isWaitingFn() and (btnW + resetW + gap + 4) or (badgeW + btnW + resetW + gap * 2 + 6)
 
         imgui.AlignTextToFramePadding()
-        imgui.TextColored(imgui.ImVec4(0.93, 0.94, 0.96, 1.0), label or u8"Комбинация:")
+        imgui.TextColored(themeTextVec4(0.95), label or u8"Комбинация:")
         if help then
             imgui.SameLine(0, 6)
             HelpMarker(help)
@@ -20458,7 +20835,7 @@ local function renderToggleCard(id, icon, title, desc, isOn, onToggle)
             imgui.PushTextWrapPos(cp.x + availW - swW - 14)
             imgui.TextColored(ac, icon or "")
             imgui.SameLine(0, 8)
-            imgui.TextColored(imgui.ImVec4(0.95, 0.95, 0.97, 1.0), title)
+            imgui.TextColored(themeTextVec4(0.95), title)
             if desc and desc ~= "" then
                 imgui.TextDisabled("    " .. desc)
             end
@@ -20592,19 +20969,20 @@ local function renderTabSettings()
             -- Иконка (плашка 28x28)
             local badgeSz = 28.0
             local badgeX = curP.x + 7.0
+            local isLtSub = isLightTheme()
             local badgeY = curP.y + (itemH - badgeSz) * 0.5
-            local badgeBg = isSel and (0x55000000 + accentColorHex()) or (isHov and 0x33FFFFFF or 0x18FFFFFF)
+            local badgeBg = isSel and (0x38000000 + accentColorHex()) or (isHov and (isLtSub and 0x18000000 or 0x33FFFFFF) or (isLtSub and 0x0E000000 or 0x18FFFFFF))
             sbDraw:AddRectFilled(imgui.ImVec2(badgeX, badgeY), imgui.ImVec2(badgeX + badgeSz, badgeY + badgeSz), badgeBg, 5.0)
 
             local iconSz = imgui.CalcTextSize(cat.icon)
-            local iconCol = isSel and (0xFF000000 + accentColorHex()) or 0xFFFFFFFF
+            local iconCol = isSel and (0xFF000000 + accentColorHex()) or themeTextU32(0.90)
             sbDraw:AddText(imgui.ImVec2(badgeX + (badgeSz - iconSz.x) * 0.5, badgeY + (badgeSz - iconSz.y) * 0.5), iconCol, cat.icon)
 
             -- Текст: Заголовок и Описание
             local txX = curP.x + 42.0
             sbDraw:PushClipRect(imgui.ImVec2(txX, curP.y), imgui.ImVec2(curP.x + sbAvailW - 4, curP.y + itemH), true)
-            sbDraw:AddText(imgui.ImVec2(txX, curP.y + 6.0), isSel and (0xFF000000 + accentColorHex()) or 0xFFFFFFFF, cat.title)
-            sbDraw:AddText(imgui.ImVec2(txX, curP.y + 24.0), 0x99FFFFFF, cat.desc)
+            sbDraw:AddText(imgui.ImVec2(txX, curP.y + 6.0), isSel and (0xFF000000 + accentColorHex()) or themeTextU32(0.95), cat.title)
+            sbDraw:AddText(imgui.ImVec2(txX, curP.y + 24.0), themeTextU32(0.60), cat.desc)
             sbDraw:PopClipRect()
 
             imgui.Spacing()
@@ -20863,69 +21241,37 @@ local function renderTabSettings()
 
         renderSectionHeader(fa.ICON_PAINT_BRUSH, u8"Тема оформления")
 
-        -- Сортированный список тем с мини-палитрой (квадратики цветов)
-        local themeList = {}
-        for k, td in pairs(THEMES) do
-            themeList[#themeList + 1] = { key = k, data = td }
+        local curTd = (THEMES and THEMES[currentTheme]) or {}
+        local curThAc = curTd.HeaderA or curTd.ButtonA or ac
+        local curName = curTd.name or tostring(currentTheme)
+        local cp = imgui.GetCursorScreenPos()
+        local dlT = imgui.GetWindowDrawList()
+        local boxH = 54
+        dlT:AddRectFilled(cp, imgui.ImVec2(cp.x + availUIW, cp.y + boxH), imgui.GetColorU32Vec4(imgui.ImVec4(cardBg.x * 0.85, cardBg.y * 0.85, cardBg.z * 0.85, 0.92)), 7.0)
+        dlT:AddRect(cp, imgui.ImVec2(cp.x + availUIW, cp.y + boxH), imgui.GetColorU32Vec4(imgui.ImVec4(ac.x, ac.y, ac.z, 0.25)), 7.0)
+
+        dlT:AddText(imgui.ImVec2(cp.x + 14, cp.y + 10), themeTextU32(0.95), u8"Текущая тема: ")
+        local lblW = imgui.CalcTextSize(u8"Текущая тема: ").x
+        dlT:AddText(imgui.ImVec2(cp.x + 14 + lblW, cp.y + 10), imgui.GetColorU32Vec4(curThAc), curName)
+
+        local swList = { curTd.WindowBg, curTd.ChildBg, curTd.Button, curThAc }
+        for si, sc in ipairs(swList) do
+            if sc then
+                local x0 = cp.x + 14 + (si - 1) * 20
+                dlT:AddRectFilled(imgui.ImVec2(x0, cp.y + 32), imgui.ImVec2(x0 + 15, cp.y + 45), imgui.GetColorU32Vec4(imgui.ImVec4(sc.x, sc.y, sc.z, 1.0)), 3.0)
+                dlT:AddRect(imgui.ImVec2(x0, cp.y + 32), imgui.ImVec2(x0 + 15, cp.y + 45), isLightTheme() and 0x38000000 or 0x44FFFFFF, 3.0)
+            end
         end
-        table.sort(themeList, function(a, b) return tostring(a.data.name or a.key) < tostring(b.data.name or b.key) end)
 
-        local tCols = math.max(2, math.min(4, math.floor((availUIW + 8) / 180)))
-        local tGap = 8
-        local tCardW = math.floor((availUIW - tGap * (tCols - 1)) / tCols)
-        local tCardH = 54
-        local tColIdx = 0
-
-        for _, th in ipairs(themeList) do
-            if tColIdx > 0 then imgui.SameLine(0, tGap) end
-            local td = th.data
-            local isSel = (currentTheme == th.key)
-            local thAc = td.HeaderA or td.ButtonA or ac
-
-            local tp = imgui.GetCursorScreenPos()
-            local clicked = imgui.InvisibleButton("##themecard_" .. th.key, imgui.ImVec2(tCardW, tCardH))
-            local hov = imgui.IsItemHovered()
-            if clicked then
-                currentTheme = th.key
-                applyTheme(th.key)
-                saveSettings()
-            end
-
-            local dl = imgui.GetWindowDrawList()
-            local bgC = isSel
-                and imgui.GetColorU32Vec4(imgui.ImVec4(thAc.x, thAc.y, thAc.z, 0.18))
-                or  imgui.GetColorU32Vec4(imgui.ImVec4(cardBg.x * 0.80, cardBg.y * 0.80, cardBg.z * 0.80, hov and 1.0 or 0.88))
-            local bdC = isSel
-                and imgui.GetColorU32Vec4(imgui.ImVec4(thAc.x, thAc.y, thAc.z, 0.95))
-                or  imgui.GetColorU32Vec4(imgui.ImVec4(ac.x, ac.y, ac.z, hov and 0.45 or 0.18))
-            dl:AddRectFilled(tp, imgui.ImVec2(tp.x + tCardW, tp.y + tCardH), bgC, 6.0)
-            dl:AddRect(tp, imgui.ImVec2(tp.x + tCardW, tp.y + tCardH), bdC, 6.0, 15, isSel and 1.5 or 1.0)
-
-            -- Название темы + галочка если активна
-            local nameCol = isSel and 0xFFFFFFFF or 0xFFD8DCE0
-            dl:AddText(imgui.ImVec2(tp.x + 10, tp.y + 8), nameCol, td.name or th.key)
-            if isSel then
-                local chkTxt = fa.ICON_CHECK
-                local cw = imgui.CalcTextSize(chkTxt).x
-                dl:AddText(imgui.ImVec2(tp.x + tCardW - cw - 10, tp.y + 8), imgui.GetColorU32Vec4(thAc), chkTxt)
-            end
-
-            -- Мини-превью палитры (4 цветных квадратика темы)
-            local swatches = { td.WindowBg, td.ChildBg, td.Button, thAc }
-            local sq = 14
-            local sx = tp.x + 10
-            local sy = tp.y + 31
-            for si, sc in ipairs(swatches) do
-                if sc then
-                    local x0 = sx + (si - 1) * (sq + 5)
-                    dl:AddRectFilled(imgui.ImVec2(x0, sy), imgui.ImVec2(x0 + sq, sy + sq), imgui.GetColorU32Vec4(imgui.ImVec4(sc.x, sc.y, sc.z, 1.0)), 3.0)
-                    dl:AddRect(imgui.ImVec2(x0, sy), imgui.ImVec2(x0 + sq, sy + sq), 0x44FFFFFF, 3.0)
-                end
-            end
-
-            tColIdx = tColIdx + 1
-            if tColIdx >= tCols then tColIdx = 0 end
+        imgui.SetCursorScreenPos(imgui.ImVec2(cp.x + availUIW - 210, cp.y + 11))
+        imgui.PushStyleColor(imgui.Col.Button, imgui.ImVec4(ac.x * 0.82, ac.y * 0.82, ac.z * 0.82, 0.96))
+        if imgui.Button(fa.ICON_PAINT_BRUSH .. u8"  Выбрать оформление##open_theme_picker", imgui.ImVec2(196, 32)) then
+            themePickerOpen = true
+            winOpen[0] = false
         end
+        imgui.PopStyleColor()
+        imgui.SetCursorScreenPos(imgui.ImVec2(cp.x, cp.y + boxH + 6))
+        imgui.Dummy(imgui.ImVec2(availUIW, 1))
 
         imgui.Dummy(imgui.ImVec2(0, 6))
         renderSectionHeader(fa.ICON_TH, u8"Сетка каталога объектов")
@@ -20946,7 +21292,7 @@ local function renderTabSettings()
                 imgui.AlignTextToFramePadding()
                 imgui.TextColored(ac, icon)
                 imgui.SameLine(0, 8)
-                imgui.TextColored(imgui.ImVec4(0.95, 0.95, 0.97, 1.0), title)
+                imgui.TextColored(themeTextVec4(0.95), title)
                 imgui.SameLine(math.max(140, w - 126))
                 imgui.PushStyleColor(imgui.Col.Button, uiBtnCol)
                 if imgui.Button(" - ##st_m_" .. id, imgui.ImVec2(28, 26)) then onMinus() end
@@ -20987,7 +21333,7 @@ local function renderTabSettings()
             imgui.AlignTextToFramePadding()
             imgui.TextColored(ac, fa.ICON_ARROWS_ALT)
             imgui.SameLine(0, 8)
-            imgui.TextColored(imgui.ImVec4(0.95, 0.95, 0.97, 1.0), u8"Угол привязки превью:")
+            imgui.TextColored(themeTextVec4(0.95), u8"Угол привязки превью:")
 
             local corners = {
                 {id = "tl", label = u8"Сверху-слева"},
@@ -21064,7 +21410,7 @@ local function renderTabSettings()
                     imgui.AlignTextToFramePadding()
                     imgui.TextColored(ac, fa.ICON_BULLSEYE)
                     imgui.SameLine(0, 8)
-                    imgui.TextColored(imgui.ImVec4(0.95, 0.95, 0.97, 1.0), u8"Радиус круга:")
+                    imgui.TextColored(themeTextVec4(0.95), u8"Радиус круга:")
                     imgui.SameLine(math.max(150, rw - 134))
                     imgui.PushStyleColor(imgui.Col.Button, ctrlBtnCol)
                     if imgui.Button(" - ##objscanrminus", imgui.ImVec2(30, 26)) then
@@ -21112,7 +21458,7 @@ local function renderTabSettings()
                 imgui.AlignTextToFramePadding()
                 imgui.TextColored(ac, fa.ICON_EYE)
                 imgui.SameLine(0, 8)
-                imgui.TextColored(imgui.ImVec4(0.95, 0.95, 0.97, 1.0), u8"Угол обзора (FOV):")
+                imgui.TextColored(themeTextVec4(0.95), u8"Угол обзора (FOV):")
                 imgui.SameLine(math.max(160, fw - 170))
                 imgui.PushItemWidth(166)
                 if imgui.SliderFloat("##camhackfov", camHackFOV, 40.0, 120.0, "%.0f") then
@@ -21204,7 +21550,7 @@ local function renderTabSettings()
                 imgui.AlignTextToFramePadding()
                 imgui.TextColored(ac, cfg.icon)
                 imgui.SameLine(0, 7)
-                imgui.TextColored(imgui.ImVec4(0.95, 0.95, 0.97, 1.0), cfg.title)
+                imgui.TextColored(themeTextVec4(0.95), cfg.title)
 
                 imgui.SameLine(math.max(120, iw - swW))
                 local sp = imgui.GetCursorScreenPos()
@@ -21434,7 +21780,8 @@ local function renderTabSettings()
             u8"Компактный HUD-индикатор количества объектов в зоне стрима и кэше.",
             streamLimitsEnabled,
             function() streamLimitsEnabled = not streamLimitsEnabled; saveSettings() end)
-        imgui.PushStyleColor(imgui.Col.Button, uiBtnCol)
+        local notifBtnCol = (tTheme and tTheme.Button) or imgui.ImVec4(0.18, 0.18, 0.18, 1.0)
+        imgui.PushStyleColor(imgui.Col.Button, notifBtnCol)
         if imgui.Button(fa.ICON_ARROWS .. u8"  Изменить позицию счётчика стрима##streamhudpos", imgui.ImVec2(280, 26)) then
             streamLimitsEnabled = true
             streamHudPositioning = true
@@ -23870,7 +24217,7 @@ local function renderTabPrefabs()
                         local textX = pPos.x + 74
                         local dispName = safeU8(p.name or "Префаб #" .. i)
                         dl:PushClipRect(imgui.ImVec2(textX, pPos.y + 8), imgui.ImVec2(pPos.x + listW - 10, pPos.y + 32), true)
-                        dl:AddText(imgui.ImVec2(textX, pPos.y + 12), isSel and acU32 or 0xFFFFFFFF, dispName)
+                        dl:AddText(imgui.ImVec2(textX, pPos.y + 12), isSel and acU32 or themeTextU32(0.95), dispName)
                         dl:PopClipRect()
 
                         local bStr = isCap and safeU8(string.format("Захваченный: %d об.", #p.objects)) or safeU8(string.format("Макрос: %d ком.", #(p.steps or {})))
@@ -26025,6 +26372,186 @@ function eblock.render()
         imgui.End()
     end
 end
+
+themePickerOpen = false
+themePickerFrame = imgui.OnFrame(
+    function() return themePickerOpen end,
+    function()
+        applyTheme(currentTheme)
+        local sw, sh = getScreenResolution()
+        local ac = accentColor()
+        local acU32 = imgui.GetColorU32Vec4(imgui.ImVec4(ac.x, ac.y, ac.z, 1.0))
+
+        imgui.SetNextWindowPos(imgui.ImVec2(0, 0), imgui.Cond.Always)
+        imgui.SetNextWindowSize(imgui.ImVec2(sw, sh), imgui.Cond.Always)
+        imgui.SetNextWindowBgAlpha(0.72)
+        imgui.PushStyleVarFloat(imgui.StyleVar.WindowRounding, 0.0)
+        imgui.PushStyleVarFloat(imgui.StyleVar.WindowBorderSize, 0.0)
+        imgui.PushStyleColor(imgui.Col.WindowBg, imgui.ImVec4(0, 0, 0, 1))
+        imgui.Begin("##modalDimBackdropThemes", nil,
+            imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoResize +
+            imgui.WindowFlags.NoMove + imgui.WindowFlags.NoScrollbar + imgui.WindowFlags.NoSavedSettings)
+        imgui.End()
+        imgui.PopStyleColor()
+        imgui.PopStyleVar(2)
+
+        local mw = math.min(900, sw - 40)
+        local mh = math.min(620, sh - 40)
+        imgui.SetNextWindowPos(imgui.ImVec2(sw / 2, sh / 2), imgui.Cond.Always, imgui.ImVec2(0.5, 0.5))
+        imgui.SetNextWindowSize(imgui.ImVec2(mw, mh), imgui.Cond.Always)
+        imgui.PushStyleVarFloat(imgui.StyleVar.WindowRounding, 10.0)
+        imgui.PushStyleColor(imgui.Col.Border, imgui.ImVec4(ac.x, ac.y, ac.z, 0.55))
+        imgui.Begin("##theme_picker_win", nil,
+            imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoResize +
+            imgui.WindowFlags.NoMove + imgui.WindowFlags.NoScrollbar +
+            imgui.WindowFlags.NoScrollWithMouse + imgui.WindowFlags.NoSavedSettings)
+            imgui.TextColored(ac, fa.ICON_PAINT_BRUSH .. u8"  ВЫБОР ТЕМЫ ОФОРМЛЕНИЯ")
+            imgui.SameLine(mw - 245)
+            imgui.TextDisabled(u8"Клик по теме сразу применит её")
+            imgui.Separator(); imgui.Spacing()
+
+            local themeList = {}
+            for k, td in pairs(THEMES) do
+                themeList[#themeList + 1] = { key = k, data = td }
+            end
+            table.sort(themeList, function(a, b) return tostring(a.data.name or a.key) < tostring(b.data.name or b.key) end)
+
+            imgui.BeginChild("##theme_picker_grid", imgui.ImVec2(0, -44), false)
+                local gw = imgui.GetContentRegionAvail().x - 8
+                local cols = 3
+                local gap = 12
+                local cardW = math.floor((gw - gap * (cols - 1)) / cols)
+                local cardH = 182
+                local col = 0
+                local dl = imgui.GetWindowDrawList()
+
+                for ti, th in ipairs(themeList) do
+                    if col > 0 then imgui.SameLine(0, gap) end
+                    local td = th.data
+                    local isSel = (currentTheme == th.key)
+                    local thAc = td.HeaderA or td.ButtonA or ac
+                    local thWin = td.WindowBg or imgui.ImVec4(0.08, 0.09, 0.12, 1.0)
+                    local thCh = td.ChildBg or imgui.ImVec4(0.12, 0.14, 0.18, 1.0)
+                    local thBtn = td.Button or imgui.ImVec4(0.18, 0.20, 0.25, 1.0)
+                    local thTxt = td.Text or imgui.ImVec4(0.90, 0.90, 0.92, 1.0)
+
+                    local uWin = imgui.GetColorU32Vec4(imgui.ImVec4(thWin.x, thWin.y, thWin.z, 0.98))
+                    local uCh  = imgui.GetColorU32Vec4(imgui.ImVec4(thCh.x, thCh.y, thCh.z, 1.0))
+                    local uBtn = imgui.GetColorU32Vec4(imgui.ImVec4(thBtn.x, thBtn.y, thBtn.z, 1.0))
+                    local uAc  = imgui.GetColorU32Vec4(imgui.ImVec4(thAc.x, thAc.y, thAc.z, 1.0))
+                    local uAcSoft = imgui.GetColorU32Vec4(imgui.ImVec4(thAc.x, thAc.y, thAc.z, 0.28))
+                    local uAcMid  = imgui.GetColorU32Vec4(imgui.ImVec4(thAc.x, thAc.y, thAc.z, 0.72))
+                    local uLineMuted = imgui.GetColorU32Vec4(imgui.ImVec4(thTxt.x, thTxt.y, thTxt.z, 0.35))
+                    local uLineBright = imgui.GetColorU32Vec4(imgui.ImVec4(thTxt.x, thTxt.y, thTxt.z, 0.85))
+                    local isLightCard = (thWin.x * 0.299 + thWin.y * 0.587 + thWin.z * 0.114) > 0.55
+                    local uBdCard = isLightCard and 0x26000000 or 0x26FFFFFF
+                    local uBdSub  = isLightCard and 0x1E000000 or 0x1EFFFFFF
+                    local uTxtMain = imgui.GetColorU32Vec4(imgui.ImVec4(thTxt.x, thTxt.y, thTxt.z, isSel and 1.0 or 0.90))
+                    local uTxtMuted = imgui.GetColorU32Vec4(imgui.ImVec4(thTxt.x, thTxt.y, thTxt.z, 0.55))
+
+                    local tp = imgui.GetCursorScreenPos()
+                    local clicked = imgui.InvisibleButton("##tp_card_" .. th.key, imgui.ImVec2(cardW, cardH))
+                    local hov = imgui.IsItemHovered()
+
+                    local bdCol = isSel and uAc or (hov and uAcMid or uBdCard)
+                    dl:AddRectFilled(tp, imgui.ImVec2(tp.x + cardW, tp.y + cardH), uWin, 8.0)
+                    dl:AddRect(tp, imgui.ImVec2(tp.x + cardW, tp.y + cardH), bdCol, 8.0, 15, isSel and 2.0 or 1.0)
+
+                    -- Миниатюрный макет нашего скрипта TMT внутри карточки
+                    local mx, my, mW, mH = tp.x + 8, tp.y + 8, cardW - 16, 114
+                    dl:AddRectFilled(imgui.ImVec2(mx, my), imgui.ImVec2(mx + mW, my + mH), uWin, 6.0)
+                    dl:AddRect(imgui.ImVec2(mx, my), imgui.ImVec2(mx + mW, my + mH), isSel and uAcMid or 0x22FFFFFF, 6.0)
+
+                    -- Шапка мини-окна
+                    dl:AddCircleFilled(imgui.ImVec2(mx + 10, my + 10), 2.8, uAc)
+                    dl:AddRectFilled(imgui.ImVec2(mx + 18, my + 8), imgui.ImVec2(mx + 84, my + 12), uLineBright, 2.0)
+                    dl:AddCircleFilled(imgui.ImVec2(mx + mW - 10, my + 10), 2.8, 0xFFE05555)
+                    dl:AddLine(imgui.ImVec2(mx + 4, my + 19), imgui.ImVec2(mx + mW - 4, my + 19), 0x1AFFFFFF)
+
+                    -- Левый сайдбар мини-окна
+                    local sbX, sbY, sbW, sbH = mx + 6, my + 24, 54, mH - 30
+                    dl:AddRectFilled(imgui.ImVec2(sbX, sbY), imgui.ImVec2(sbX + sbW, sbY + sbH), uCh, 4.0)
+                    dl:AddRectFilled(imgui.ImVec2(sbX + 4, sbY + 6), imgui.ImVec2(sbX + sbW - 4, sbY + 18), uAcSoft, 3.0)
+                    dl:AddRectFilled(imgui.ImVec2(sbX + 4, sbY + 6), imgui.ImVec2(sbX + 7, sbY + 18), uAc, 1.5)
+                    dl:AddRectFilled(imgui.ImVec2(sbX + 10, sbY + 10), imgui.ImVec2(sbX + sbW - 10, sbY + 14), uAc, 2.0)
+                    for li = 1, 4 do
+                        local ly = sbY + 22 + (li - 1) * 14
+                        dl:AddRectFilled(imgui.ImVec2(sbX + 8, ly), imgui.ImVec2(sbX + sbW - 12, ly + 4), uLineMuted, 2.0)
+                    end
+
+                    -- Правая область мини-окна (верхняя карточка + 2 нижние карточки с кнопками)
+                    local ctX, ctY, ctW = sbX + sbW + 6, sbY, mW - sbW - 18
+                    local topH = 44
+                    dl:AddRectFilled(imgui.ImVec2(ctX, ctY), imgui.ImVec2(ctX + ctW, ctY + topH), uCh, 4.0)
+                    dl:AddRect(imgui.ImVec2(ctX, ctY), imgui.ImVec2(ctX + ctW, ctY + topH), 0x1EFFFFFF, 4.0)
+                    dl:AddRectFilled(imgui.ImVec2(ctX + 8, ctY + 7), imgui.ImVec2(ctX + 64, ctY + 11), uAc, 2.0)
+                    dl:AddRectFilled(imgui.ImVec2(ctX + 8, ctY + 16), imgui.ImVec2(ctX + ctW - 14, ctY + 19), uLineBright, 1.5)
+                    dl:AddRectFilled(imgui.ImVec2(ctX + 8, ctY + 23), imgui.ImVec2(ctX + ctW - 30, ctY + 26), uLineMuted, 1.5)
+                    dl:AddRectFilled(imgui.ImVec2(ctX + 8, ctY + 31), imgui.ImVec2(ctX + ctW - 10, ctY + 37), uWin, 3.0)
+                    dl:AddRectFilled(imgui.ImVec2(ctX + 8, ctY + 31), imgui.ImVec2(ctX + math.floor(ctW * 0.62), ctY + 37), uAc, 3.0)
+
+                    local botY = ctY + topH + 5
+                    local botH = sbH - topH - 5
+                    local subW = math.floor((ctW - 6) * 0.5)
+                    for bi = 0, 1 do
+                        local bx = ctX + bi * (subW + 6)
+                        dl:AddRectFilled(imgui.ImVec2(bx, botY), imgui.ImVec2(bx + subW, botY + botH), uCh, 4.0)
+                        dl:AddRect(imgui.ImVec2(bx, botY), imgui.ImVec2(bx + subW, botY + botH), 0x1EFFFFFF, 4.0)
+                        dl:AddRectFilled(imgui.ImVec2(bx + 6, botY + 6), imgui.ImVec2(bx + subW - 18, botY + 9), uLineBright, 1.5)
+                        dl:AddRectFilled(imgui.ImVec2(bx + 6, botY + 13), imgui.ImVec2(bx + subW - 10, botY + 16), uLineMuted, 1.5)
+                        dl:AddRectFilled(imgui.ImVec2(bx + 6, botY + botH - 13), imgui.ImVec2(bx + subW - 6, botY + botH - 4), uAcMid, 3.0)
+                    end
+
+                    -- Номер и название темы
+                    dl:AddText(imgui.ImVec2(tp.x + 10, tp.y + 129), uTxtMuted, "#" .. tostring(ti))
+                    local numW = imgui.CalcTextSize("#" .. tostring(ti) .. "  ").x
+                    dl:AddText(imgui.ImVec2(tp.x + 10 + numW, tp.y + 129), uTxtMain, td.name or th.key)
+
+                    -- Кружочки палитры слева внизу + кнопка Выбрать/Выбрана справа внизу
+                    local dots = { thAc, thBtn, thCh, thWin }
+                    for di, dc in ipairs(dots) do
+                        local cx = tp.x + 16 + (di - 1) * 16
+                        local cy = tp.y + 161
+                        dl:AddCircleFilled(imgui.ImVec2(cx, cy), 5.5, imgui.GetColorU32Vec4(imgui.ImVec4(dc.x, dc.y, dc.z, 1.0)))
+                        dl:AddCircle(imgui.ImVec2(cx, cy), 5.5, isLightCard and 0x38000000 or 0x44FFFFFF)
+                    end
+
+                    local btnW, btnH = 82, 22
+                    local bX, bY = tp.x + cardW - btnW - 10, tp.y + 150
+                    dl:AddRectFilled(imgui.ImVec2(bX, bY), imgui.ImVec2(bX + btnW, bY + btnH), isSel and uAc or uBtn, 5.0)
+                    dl:AddRect(imgui.ImVec2(bX, bY), imgui.ImVec2(bX + btnW, bY + btnH), isSel and uAc or uBdSub, 5.0)
+                    local bTxt = isSel and (fa.ICON_CHECK .. u8" Выбрана") or u8"Выбрать"
+                    local bSz = imgui.CalcTextSize(bTxt)
+                    local acIsLight = (thAc.x * 0.299 + thAc.y * 0.587 + thAc.z * 0.114) > 0.60
+                    local bTxtCol = isSel and (acIsLight and 0xFF14161A or 0xFFFFFFFF) or uTxtMain
+                    dl:AddText(imgui.ImVec2(bX + (btnW - bSz.x) * 0.5, bY + 4), bTxtCol, bTxt)
+
+                    if clicked then
+                        currentTheme = th.key
+                        applyTheme(th.key)
+                        saveSettings()
+                        themePickerOpen = false
+                        winOpen[0] = true
+                        showToastQuick("Тема оформления", "Выбрана тема: " .. u8:decode(tostring(td.name or th.key)))
+                    end
+
+                    col = col + 1
+                    if col >= cols then col = 0; imgui.Spacing() end
+                end
+            imgui.EndChild()
+
+            imgui.Separator(); imgui.Spacing()
+            if imgui.Button(fa.ICON_TIMES .. u8"  Закрыть##theme_picker_close", imgui.ImVec2(-1, 30)) then
+                themePickerOpen = false
+                winOpen[0] = true
+            end
+        imgui.End()
+        imgui.PopStyleColor()
+        imgui.PopStyleVar()
+    end
+)
+themePickerFrame.HideCursor = false
+themePickerFrame.LockPlayer = false
 
 local eblockFrame = imgui.OnFrame(
     function() return eblock.windowOpen[0] end,
@@ -28316,16 +28843,17 @@ do
         local cBg = (tTheme and tTheme.FrameBg) or (tTheme and tTheme.ChildBg) or imgui.ImVec4(0.14, 0.14, 0.14, 1.0)
         local acFull = imgui.GetColorU32Vec4(imgui.ImVec4(ac.x, ac.y, ac.z, 1.0))
 
+        local isLt = isLightTheme()
         local bgCol
         if isSel then
-            bgCol = imgui.GetColorU32Vec4(imgui.ImVec4(ac.x, ac.y, ac.z, 0.22))
+            bgCol = imgui.GetColorU32Vec4(imgui.ImVec4(ac.x, ac.y, ac.z, isLt and 0.16 or 0.22))
         elseif isHov then
-            bgCol = 0x20FFFFFF
+            bgCol = isLt and 0x14000000 or 0x20FFFFFF
         else
-            bgCol = imgui.GetColorU32Vec4(imgui.ImVec4(cBg.x, cBg.y, cBg.z, 0.80))
+            bgCol = imgui.GetColorU32Vec4(imgui.ImVec4(cBg.x, cBg.y, cBg.z, 0.85))
         end
         sbDraw:AddRectFilled(curP, imgui.ImVec2(curP.x + sbW, curP.y + itemH), bgCol, 6.0)
-        local bordCol = isSel and acFull or (isHov and imgui.GetColorU32Vec4(imgui.ImVec4(ac.x, ac.y, ac.z, 0.45)) or 0x1EFFFFFF)
+        local bordCol = isSel and acFull or (isHov and imgui.GetColorU32Vec4(imgui.ImVec4(ac.x, ac.y, ac.z, 0.45)) or (isLt and 0x20000000 or 0x1EFFFFFF))
         sbDraw:AddRect(curP, imgui.ImVec2(curP.x + sbW, curP.y + itemH), bordCol, 6.0)
 
         if isSel then
@@ -28335,17 +28863,17 @@ do
         local badgeSz = math.max(16.0, math.min(22.0, itemH - 8.0))
         local bx = curP.x + 7.0
         local by = curP.y + (itemH - badgeSz) * 0.5
-        local bBg = isSel and imgui.GetColorU32Vec4(imgui.ImVec4(ac.x, ac.y, ac.z, 0.32)) or (isHov and 0x2EFFFFFF or 0x15FFFFFF)
+        local bBg = isSel and imgui.GetColorU32Vec4(imgui.ImVec4(ac.x, ac.y, ac.z, isLt and 0.22 or 0.32)) or (isHov and (isLt and 0x18000000 or 0x2EFFFFFF) or (isLt and 0x0D000000 or 0x15FFFFFF))
         sbDraw:AddRectFilled(imgui.ImVec2(bx, by), imgui.ImVec2(bx + badgeSz, by + badgeSz), bBg, 5.0)
         local icSz = imgui.CalcTextSize(icon)
-        local icCol = isSel and acFull or 0xFFFFFFFF
+        local icCol = isSel and acFull or themeTextU32(0.88)
         sbDraw:AddText(imgui.ImVec2(bx + (badgeSz - icSz.x) * 0.5, by + (badgeSz - icSz.y) * 0.5), icCol, icon)
 
         local txX = curP.x + 12.0 + badgeSz
         local maxTxX = curP.x + sbW - (badgeCount and 34 or 6)
         sbDraw:PushClipRect(imgui.ImVec2(txX, curP.y), imgui.ImVec2(maxTxX, curP.y + itemH), true)
         local txtSz = imgui.CalcTextSize(title)
-        sbDraw:AddText(imgui.ImVec2(txX, curP.y + (itemH - txtSz.y) * 0.5), isSel and acFull or 0xFFEAEAEA, title)
+        sbDraw:AddText(imgui.ImVec2(txX, curP.y + (itemH - txtSz.y) * 0.5), isSel and acFull or themeTextU32(0.92), title)
         sbDraw:PopClipRect()
 
         if badgeCount ~= nil then
@@ -28355,8 +28883,8 @@ do
             local ph = math.min(18, itemH - 6)
             local px = curP.x + sbW - pw - 6
             local py = curP.y + (itemH - ph) * 0.5
-            sbDraw:AddRectFilled(imgui.ImVec2(px, py), imgui.ImVec2(px + pw, py + ph), isSel and imgui.GetColorU32Vec4(imgui.ImVec4(ac.x, ac.y, ac.z, 0.28)) or 0x22FFFFFF, 9.0)
-            sbDraw:AddText(imgui.ImVec2(px + (pw - bTxtSz.x) * 0.5, py + (ph - bTxtSz.y) * 0.5), 0xFFFFFFFF, bStr)
+            sbDraw:AddRectFilled(imgui.ImVec2(px, py), imgui.ImVec2(px + pw, py + ph), isSel and imgui.GetColorU32Vec4(imgui.ImVec4(ac.x, ac.y, ac.z, 0.28)) or (isLt and 0x14000000 or 0x22FFFFFF), 9.0)
+            sbDraw:AddText(imgui.ImVec2(px + (pw - bTxtSz.x) * 0.5, py + (ph - bTxtSz.y) * 0.5), themeTextU32(0.92), bStr)
         end
 
         return clicked
@@ -28368,7 +28896,7 @@ do
         local isSel = (isActiveOverride ~= nil) and isActiveOverride or (activeTab == id)
         local tTheme = THEMES and THEMES[currentTheme]
         local actCol = (tTheme and tTheme.ButtonA) or accentColorA(0.90)
-        imgui.PushStyleColor(imgui.Col.Button, isSel and actCol or imgui.ImVec4(0.14, 0.15, 0.18, 0.90))
+        imgui.PushStyleColor(imgui.Col.Button, isSel and actCol or ((tTheme and tTheme.Button) or imgui.ImVec4(0.14, 0.15, 0.18, 0.90)))
         imgui.PushStyleVarFloat(imgui.StyleVar.FrameRounding, 6.0)
         local clicked = imgui.Button(icon .. "##csb_" .. tostring(id) .. "_" .. tooltip, imgui.ImVec2(sbW, h))
         imgui.PopStyleVar()
@@ -29910,7 +30438,7 @@ local mainFrame = imgui.OnFrame(
             end
             do
                 local desiredMode, desiredBlock = nil, nil
-                if (winOpen[0] or gboxActive or prefabPlaying or objScanGroupPromptOpen or objListWinOpen[0] or vwWinOpen[0] or (arrayWinOpen and arrayWinOpen[0])) and not sampIsChatInputActive() and not sampIsDialogActive() then
+                if (winOpen[0] or themePickerOpen or gboxActive or prefabPlaying or objScanGroupPromptOpen or objListWinOpen[0] or vwWinOpen[0] or (arrayWinOpen and arrayWinOpen[0])) and not sampIsChatInputActive() and not sampIsDialogActive() then
                     desiredMode, desiredBlock = 3, false
                 elseif (quickTexPositioning or quickObjPositioning or quickGrpPositioning or dirHelperPositioning or streamHudPositioning)
                 and not sampIsChatInputActive() and not sampIsDialogActive() then
@@ -30148,6 +30676,14 @@ function onWindowMessage(msg, wparam, lparam)
         if arrayWinOpen and arrayWinOpen[0] then
             consumeWindowMessage(true, false)
             arrayWinOpen[0] = false
+            return
+        end
+        if themePickerOpen then
+            consumeWindowMessage(true, false)
+            if msg == 0x100 then
+                themePickerOpen = false
+                winOpen[0] = true
+            end
             return
         end
         if winOpen[0] then
