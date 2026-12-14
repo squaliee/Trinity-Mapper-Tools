@@ -7474,6 +7474,8 @@ local function saveSettings()
         },
         streamlimits = {
             enabled = tostring(streamLimitsEnabled),
+            x       = tostring(streamHudPosX or ""),
+            y       = tostring(streamHudPosY or ""),
         },
         ui = {
             menu_style      = tostring(uiMenuStyle or 1),
@@ -7709,6 +7711,8 @@ local ini = inicfg.load(defaultIni, INI_PATH)
     end
     if ini and ini.streamlimits then
         streamLimitsEnabled = iniTrue(ini.streamlimits.enabled)
+        streamHudPosX = tonumber(ini.streamlimits.x)
+        streamHudPosY = tonumber(ini.streamlimits.y)
     else
         streamLimitsEnabled = false
     end
@@ -11744,11 +11748,15 @@ function checkForUpdates(isManual)
                     return
                 end
 
+                if type(info.resources) == "table" and #info.resources > 0 then
+                    lastUpdateResources = info.resources
+                end
                 if isNewerVersion(info.version, SCRIPT_VERSION) then
                     updateAvailable = {
                         version   = tostring(info.version),
                         url       = (type(info.url) == "string" and info.url ~= "") and info.url or UPDATE_FALLBACK_URL,
-                        changelog = (type(info.changelog) == "table") and table.concat(info.changelog, "\n") or tostring(info.changelog or "")
+                        changelog = (type(info.changelog) == "table") and table.concat(info.changelog, "\n") or tostring(info.changelog or ""),
+                        resources = (type(info.resources) == "table") and info.resources or nil
                     }
                     updateStatusText = u8("Доступна v" .. updateAvailable.version)
                     toast_text      = "Доступно обновление v" .. updateAvailable.version
@@ -11760,6 +11768,13 @@ function checkForUpdates(isManual)
                 else
                     updateAvailable = nil
                     updateStatusText = u8"Актуальная версия"
+                    if type(info.resources) == "table" and #info.resources > 0 and syncUpdateResources then
+                        syncUpdateResources(info.resources, function(cnt)
+                            if cnt > 0 then
+                                sampAddChatMessage(string.format('{27F527}[TMT]{CFCFCF} Докачано недостающих изображений: {FF9326}%d{CFCFCF} шт.', cnt), -1)
+                            end
+                        end)
+                    end
                     if isManual then
                         sampAddChatMessage(string.format('{FF9326}[TMT]{CFCFCF} У вас установлена актуальная версия {FF9326}v%s{CFCFCF}.', SCRIPT_VERSION), -1)
                     end
@@ -11786,6 +11801,63 @@ local function tryDownloadScriptUrl(targetUrl, tmpLua, onDone)
                 onDone(okValid)
             end)
         end
+    end)
+end
+
+function ensureDirForFile(fullPath)
+    local dir = fullPath:match("^(.*)[\\/][^\\/]+$")
+    if not dir or dir == "" then return end
+    local acc = ""
+    for part in dir:gmatch("[^\\/]+") do
+        acc = (acc == "") and part or (acc .. "\\" .. part)
+        if not acc:match("^%a:$") and not doesDirectoryExist(acc) then
+            pcall(createDirectory, acc)
+        end
+    end
+end
+
+function syncUpdateResources(resList, onAllDone)
+    if type(resList) ~= "table" or #resList == 0 then
+        if onAllDone then onAllDone(0) end
+        return
+    end
+    local toDownload = {}
+    for _, item in ipairs(resList) do
+        if type(item) == "table" and type(item.url) == "string" and type(item.path) == "string" and item.url ~= "" and item.path ~= "" then
+            local rel = item.path:gsub("/", "\\"):gsub("^\\+", "")
+            local fullPath = ROOT .. "\\" .. rel
+            if item.overwrite or not doesFileExist(fullPath) then
+                table.insert(toDownload, { url = item.url, path = fullPath })
+            end
+        end
+    end
+    if #toDownload == 0 then
+        if onAllDone then onAllDone(0) end
+        return
+    end
+
+    lua_thread.create(function()
+        local okCnt = 0
+        for idx, entry in ipairs(toDownload) do
+            ensureDirForFile(entry.path)
+            updateStatusText = u8(string.format("Докачка картинок (%d/%d)...", idx, #toDownload))
+            local done = false
+            local sep = entry.url:find("?", 1, true) and "&" or "?"
+            downloadUrlToFile(entry.url .. sep .. "t=" .. tostring(os.time()), entry.path, function(id, status, p1, p2)
+                if status == dlstatus.STATUSEX_ENDDOWNLOAD or status == dlstatus.STATUS_ENDDOWNLOADDATA then
+                    done = true
+                end
+            end)
+            local dlWait = os.clock() + 12.0
+            while not done and os.clock() < dlWait do
+                wait(40)
+            end
+            if doesFileExist(entry.path) then
+                okCnt = okCnt + 1
+            end
+            wait(30)
+        end
+        if onAllDone then onAllDone(okCnt) end
     end)
 end
 
@@ -11828,13 +11900,26 @@ function downloadAndApplyUpdate()
         dstF:write(newBytes)
         dstF:close()
 
-        updateModalOpen[0] = false
-        updateDownloading = false
-        sampAddChatMessage(string.format('{27F527}[TMT]{CFCFCF} Обновление до {FF9326}v%s{CFCFCF} установлено! Перезагрузка скрипта...', tostring(updateAvailable.version)), -1)
-        lua_thread.create(function()
-            wait(300)
-            thisScript():reload()
-        end)
+        local resList = (updateAvailable and updateAvailable.resources) or lastUpdateResources
+        local function finishReload()
+            updateModalOpen[0] = false
+            updateDownloading = false
+            sampAddChatMessage(string.format('{27F527}[TMT]{CFCFCF} Обновление до {FF9326}v%s{CFCFCF} установлено! Перезагрузка скрипта...', tostring(updateAvailable.version)), -1)
+            lua_thread.create(function()
+                wait(300)
+                thisScript():reload()
+            end)
+        end
+        if type(resList) == "table" and #resList > 0 then
+            syncUpdateResources(resList, function(cnt)
+                if cnt > 0 then
+                    sampAddChatMessage(string.format('{27F527}[TMT]{CFCFCF} Загружено новых изображений: {FF9326}%d{CFCFCF} шт.', cnt), -1)
+                end
+                finishReload()
+            end)
+        else
+            finishReload()
+        end
     end
 
     tryDownloadScriptUrl(primaryUrl, tmpLua, function(okValid)
@@ -12689,7 +12774,6 @@ faqAllCommands = {
     { cmd = "/dd", copy = "/dd", desc = "Настройка дальности прорисовки объекта", cat = "Перемещение и вращение", tag = "dd draw distance прорисовка дальность" },
 
     -- Позиционирование и точность (TMT Скрипт)
-    { cmd = "/drop", copy = "/drop", desc = "Опустить объект строго на землю / поверхность пола (/drop или /dropo)", cat = "Фичи TMT", isTmt = true, tag = "drop dropo опустить на землю пол приземлить" },
     { cmd = "/snap", copy = "/snap", desc = "Магнитная привязка и стыковка объектов стык в стык", cat = "Фичи TMT", isTmt = true, tag = "snap сетка магнит стыковка привязать" },
     { cmd = "/truler", copy = "/truler", desc = "3D Линейка: точный замер расстояний и углов между объектами", cat = "Фичи TMT", isTmt = true, tag = "truler линейка замер дистанция расстояние угол" },
     { cmd = "/array", copy = "/array", desc = "Массив объектов: быстрое тиражирование стен, заборов, колонн (/line)", cat = "Фичи TMT", isTmt = true, tag = "array line массив забор линия ряд клонирование" },
@@ -13492,7 +13576,10 @@ function renderTabFaq()
 
         local label = t.icon .. " " .. safeU8(t.name) .. "##faq_tab_" .. t.id
         if imgui.Button(label, imgui.ImVec2(btnW_r1, 28)) then
-            faqActiveSubTab = t.id
+            if faqActiveSubTab ~= t.id then
+                faqActiveSubTab = t.id
+                faqResetScroll = true
+            end
         end
 
         imgui.PopStyleColor(3)
@@ -13510,7 +13597,10 @@ function renderTabFaq()
 
         local label = t.icon .. " " .. safeU8(t.name) .. "##faq_tab_" .. t.id
         if imgui.Button(label, imgui.ImVec2(btnW_r2, 28)) then
-            faqActiveSubTab = t.id
+            if faqActiveSubTab ~= t.id then
+                faqActiveSubTab = t.id
+                faqResetScroll = true
+            end
         end
 
         imgui.PopStyleColor(3)
@@ -13538,6 +13628,10 @@ function renderTabFaq()
 
     -- Content Scroll Area
     imgui.BeginChild(safeU8("##faq_scroll_area"), imgui.ImVec2(0, 0), false)
+        if faqResetScroll then
+            imgui.SetScrollY(0)
+            faqResetScroll = false
+        end
         local rawQuery = ffi.string(faqSearchBuf) or ""
         local trimmed = rawQuery:match("^%s*(.-)%s*$") or ""
 
@@ -13832,7 +13926,7 @@ local quickObjFrame = imgui.OnFrame(
                 showToastQuick("Позиция сохранена", "Панель быстрых объектов закреплена")
             end
         end
-        local panelW, panelH = 210, 302
+        local panelW, panelH = 210, 272
         local screenW, screenH = getScreenResolution()
         quickObjPosX = math.max(0, math.min(quickObjPosX, screenW - panelW))
         quickObjPosY = math.max(0, math.min(quickObjPosY, screenH - panelH))
@@ -13909,10 +14003,7 @@ local quickObjFrame = imgui.OnFrame(
                 sampSendChat("/clone " .. oid)
             end
             imgui.Spacing()
-            if imgui.Button(fa.ICON_ARROW_DOWN .. u8"  Приземлить на пол##qodrop", imgui.ImVec2(178, 26)) then
-                dropObjectToSurface(oid)
-            end
-            imgui.Spacing()
+
             imgui.PopStyleColor(3)
 
             -- Удалить
@@ -15086,10 +15177,7 @@ function renderObjListContent(isEmbedded)
                                 toast_timer = 130
                             end
 
-                            imgui.SameLine(0, 8)
-                            if imgui.Button(fa.ICON_ARROW_DOWN .. u8"  Пол##list_drop_" .. suffix .. "_" .. tostring(item.id), imgui.ImVec2(btnDropW, btnH)) then
-                                dropObjectToSurface(item.id, item.x, item.y, item.z)
-                            end
+
 
                             imgui.SameLine(0, 8)
                             if imgui.Button(fa.ICON_INFO_CIRCLE .. u8"  Инфо##list_info_" .. suffix .. "_" .. tostring(item.id), imgui.ImVec2(btnInfoW, btnH)) then
@@ -15196,11 +15284,7 @@ function renderObjListContent(isEmbedded)
                                 toast_timer = 130
                             end
 
-                            imgui.SameLine(0, 3)
-                            if imgui.Button(fa.ICON_ARROW_DOWN .. "##g_drop_" .. suffix .. "_" .. tostring(item.id), imgui.ImVec2(34, 22)) then
-                                dropObjectToSurface(item.id, item.x, item.y, item.z)
-                            end
-                            if imgui.IsItemHovered() then imgui.SetTooltip(u8"Приземлить объект на пол") end
+
 
                             imgui.SameLine(0, 3)
                             if imgui.Button(u8"Инфо##g_info_" .. suffix .. "_" .. tostring(item.id), imgui.ImVec2(46, 22)) then
@@ -15285,20 +15369,27 @@ objListFrame = imgui.OnFrame(
         imgui.PopStyleVar(2)
         imgui.PopStyleColor()
 
+        applyTheme(currentTheme)
         local winW = math.min(980, math.floor(sw * 0.86))
         local winH = math.min(700, math.floor(sh * 0.84))
-        imgui.PushStyleColor(imgui.Col.TitleBgActive, accent4)
-        imgui.PushStyleColor(imgui.Col.TitleBg, accentColorA(0.85))
-        imgui.PushStyleVarFloat(imgui.StyleVar.WindowRounding, 8.0)
+        imgui.PushStyleColor(imgui.Col.Border, imgui.ImVec4(accent4.x, accent4.y, accent4.z, 0.45))
+        imgui.PushStyleVarFloat(imgui.StyleVar.WindowRounding, 10.0)
         imgui.SetNextWindowSize(imgui.ImVec2(winW, winH), imgui.Cond.Always)
         imgui.SetNextWindowPos(imgui.ImVec2(sw / 2, sh / 2), imgui.Cond.Always, imgui.ImVec2(0.5, 0.5))
 
-        imgui.Begin(u8"Список объектов на карте (/objlist)##objlistwin", objListWinOpen,
-            imgui.WindowFlags.NoResize + imgui.WindowFlags.NoCollapse + imgui.WindowFlags.NoSavedSettings)
+        imgui.Begin(u8"##objlistwin", objListWinOpen,
+            imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoResize + imgui.WindowFlags.NoCollapse + imgui.WindowFlags.NoSavedSettings)
+            imgui.AlignTextToFramePadding()
+            imgui.TextColored(accent4, fa.ICON_LIST .. u8"  Список объектов на карте (/objlist)")
+            imgui.SameLine(winW - 38)
+            if imgui.SmallButton(fa.ICON_TIMES .. "##objlist_x") then
+                objListWinOpen[0] = false
+            end
+            imgui.Separator(); imgui.Spacing()
             renderObjListContent(false)
         imgui.End()
         imgui.PopStyleVar()
-        imgui.PopStyleColor(2)
+        imgui.PopStyleColor()
         if not objListWinOpen[0] then
             sampSetCursorMode(0, false)
         end
@@ -21343,6 +21434,22 @@ local function renderTabSettings()
             u8"Компактный HUD-индикатор количества объектов в зоне стрима и кэше.",
             streamLimitsEnabled,
             function() streamLimitsEnabled = not streamLimitsEnabled; saveSettings() end)
+        imgui.PushStyleColor(imgui.Col.Button, uiBtnCol)
+        if imgui.Button(fa.ICON_ARROWS .. u8"  Изменить позицию счётчика стрима##streamhudpos", imgui.ImVec2(280, 26)) then
+            streamLimitsEnabled = true
+            streamHudPositioning = true
+            positioningStartTime = os.clock()
+            sampSetCursorMode(3, false)
+            saveSettings()
+        end
+        imgui.PopStyleColor()
+        imgui.SameLine(0, 8)
+        if imgui.Button(u8"Сбросить позицию##streamhudpos_rst", imgui.ImVec2(140, 26)) then
+            streamHudPosX = nil
+            streamHudPosY = nil
+            saveSettings()
+            showToastQuick("Счётчик стрима", "Позиция сброшена по умолчанию")
+        end
     end
 
     -- ==========================================
@@ -21377,7 +21484,6 @@ local function renderTabSettings()
             {u8"/tpip (/tpp)",          u8"/tpip",     u8"3D-пипетка текстур",          u8"Считывание текстуры с любого объекта и быстрое наложение на другой."},
             {u8"/array (/line)",        u8"/array",    u8"Генератор рядов и линий",     u8"Построение ровных рядов, линий и круговых массивов объектов по 3D-траектории."},
             {u8"/batchtex",             u8"/batchtex", u8"Пакетная замена текстур",     u8"Массовая замена текстур у объектов в радиусе, группе или по всей карте."},
-            {u8"/drop (/dropo)",        u8"/drop",     u8"Приземлить на поверхность",   u8"Автоматически опускает выбранный объект ровно на коллизию земли или пола."},
             {u8"/tmt (/TMT)",           u8"/tmt",      u8"Главное меню TMT",            u8"Открывает или закрывает главное окно Trinity Mapper Tools."},
             {u8"/meditor",              u8"/meditor",  u8"Живой редактор мира",         u8"Открывает свободный 3D-редактор прямо в мире с левой панелью объектов и 3D-призраком под курсором."},
             {u8"/swap (/swapmodel)",    u8"/swap ",    u8"Замена модели объекта",       u8"Использование: /swap [ID объекта] [новая модель] или /swap [новая модель] (для объекта в фокусе/сканере). Сохраняет координаты, поворот и текстуры."},
@@ -22537,6 +22643,7 @@ local function playPrefab(prefab, customX, customY, customZ, customHeading)
             -- Заморозка персонажа и блокировка управления
             pcall(freezeCharPosition, PLAYER_PED, true)
             pcall(lockPlayerControl, true)
+            local spawnedServerIds = {}
 
             local px, py, pz = getCharCoordinates(PLAYER_PED)
             local heading = getCharHeading(PLAYER_PED)
@@ -22600,6 +22707,7 @@ local function playPrefab(prefab, customX, customY, customZ, customHeading)
                 local existingHandles = {}
                 for _, h in pairs(getAllObjects()) do existingHandles[h] = true end
 
+                lastCreatedServerObjId = nil
                 sampSendChat("/cr " .. tostring(obj.modelId))
 
                 local newHandle = nil
@@ -22680,6 +22788,21 @@ local function playPrefab(prefab, customX, customY, customZ, customHeading)
                             end
                         end
                     end
+                    local srvId = lastCreatedServerObjId
+                    if not srvId then
+                        for lid = 0, 2047 do
+                            local okD, def = pcall(sampIs3dTextDefined, lid)
+                            if okD and def then
+                                local okT, txt, _, lx, ly, lz = pcall(sampGet3dTextInfoById, lid)
+                                if okT and txt and lx and getDistanceBetweenCoords3d(targetX, targetY, targetZ, lx, ly, lz) < 1.8 then
+                                    local cTxt = txt:gsub("{%x%x%x%x%x%x}", "")
+                                    local oNum = cTxt:match("#(%d+)%s*[-–—]%s*#" .. tostring(obj.modelId))
+                                    if oNum then srvId = oNum; break end
+                                end
+                            end
+                        end
+                    end
+                    if srvId then table.insert(spawnedServerIds, tostring(srvId)) end
                 else
                     -- Объект не появился (сервер отклонил /cr)
                     break
@@ -22691,6 +22814,17 @@ local function playPrefab(prefab, customX, customY, customZ, customHeading)
             pcall(lockPlayerControl, false)
 
             if prefabPlaying then
+                if prefabAutoGroupEnabled and prefabAutoGroupEnabled[0] and #spawnedServerIds > 0 then
+                    local tGrp = (prefabAutoGroupNum and prefabAutoGroupNum[0]) or 1
+                    if tGrp > 0 then
+                        warnIfGroupFull(tGrp, #spawnedServerIds)
+                        for _, oid in ipairs(spawnedServerIds) do
+                            sampSendChat("/gr " .. tostring(oid) .. " " .. tostring(tGrp))
+                            wait(280)
+                        end
+                        sampAddChatMessage(string.format("{FF9326}[TMT]{FFFFFF} Префаб упакован в группу {FF9326}#%d{FFFFFF} (%d об.)", tGrp, #spawnedServerIds), -1)
+                    end
+                end
                 prefabPlaying = false
                 toast_text  = "Префаб спавнен!"
                 toast_text2 = prefTitle .. " (" .. #prefab.objects .. " об.)"
@@ -23617,9 +23751,22 @@ local function renderTabPrefabs()
     local uiBtnCol = imgui.ImVec4(math.min(1.0, btnBase.x + 0.07), math.min(1.0, btnBase.y + 0.07), math.min(1.0, btnBase.z + 0.07), 1.0)
     local acU32 = imgui.GetColorU32Vec4(imgui.ImVec4(ac.x, ac.y, ac.z, 1.0))
 
+    prefabAutoGroupEnabled = prefabAutoGroupEnabled or imgui.new.bool(false)
+    prefabAutoGroupNum     = prefabAutoGroupNum or imgui.new.int(1)
+
     imgui.TextColored(ac, fa.ICON_CUBES .. safeU8"  БИБЛИОТЕКА ПРЕФАБОВ")
     imgui.SameLine(0, 10)
-    imgui.TextDisabled(safeU8("— комплексные постройки, захваченные зоны и макросы"))
+    imgui.TextDisabled(safeU8("— комплексные постройки и захваченные зоны"))
+    imgui.SameLine(math.max(360, imgui.GetContentRegionAvail().x - 320))
+    imgui.Checkbox(u8"Упаковать в группу после спавна##pref_autogrp_cb", prefabAutoGroupEnabled)
+    if prefabAutoGroupEnabled[0] then
+        imgui.SameLine(0, 6)
+        imgui.SetNextItemWidth(76)
+        if imgui.InputInt("##pref_autogrp_num", prefabAutoGroupNum, 1, 1) then
+            if prefabAutoGroupNum[0] < 1 then prefabAutoGroupNum[0] = 1 end
+            if prefabAutoGroupNum[0] > 999 then prefabAutoGroupNum[0] = 999 end
+        end
+    end
     imgui.Spacing(); imgui.Separator(); imgui.Spacing()
 
     local availPW = imgui.GetContentRegionAvail().x
@@ -26334,7 +26481,7 @@ local function renderPrefabGhostPreview(drawList)
     local objCount = prefabGhostTarget.objects and #prefabGhostTarget.objects or #(prefabGhostTarget.steps or {})
     local line1 = safeU8("3D ПРЕДПРОСМОТР ПРЕФАБА: ") .. prefTitle
     local line2 = safeU8(string.format("Габариты: %.1f x %.1f x %.1f м   |   Объектов: %d   |   Угол: %.0f°", b.width, b.length, b.height, objCount, prefabGhostYaw))
-    local line3 = safeU8("[ ЛКМ ] Построить   |   [ Q / E / Колесико ] Поворот   |   [ Стрелки ] Высота   |   [ ESC / ПКМ ] Отмена")
+    local line3 = safeU8("[ ЛКМ ] Построить   |   [ Q / E / Колесо ] Поворот (Alt - 1°)   |   [ Стрелки ] Высота   |   [ ESC / ПКМ ] Отмена")
 
     local w1 = imgui.CalcTextSize(line1).x
     local w2 = imgui.CalcTextSize(line2).x
@@ -26641,10 +26788,31 @@ streamLimitsEnabled = false
 
 do
     local streamLimitsFrame
+streamHudPosX = streamHudPosX or nil
+streamHudPosY = streamHudPosY or nil
+streamHudPositioning = false
     streamLimitsFrame = imgui.OnFrame(
-        function() return streamLimitsEnabled end,
-        function()
+        function() return streamLimitsEnabled or streamHudPositioning end,
+        function(self)
+            if self then self.HideCursor = not streamHudPositioning end
             local sw, sh = getScreenResolution()
+            local boxW, boxH = 215, 58
+            if streamHudPositioning then
+                local mx, my = getCursorPos()
+                streamHudPosX = math.max(0, math.min(mx - boxW * 0.5, sw - boxW))
+                streamHudPosY = math.max(0, math.min(my - boxH * 0.5, sh - boxH))
+                imgui.SetNextWindowPos(imgui.ImVec2(sw / 2 - 170, math.max(12, streamHudPosY - 32)), imgui.Cond.Always)
+                imgui.SetNextWindowSize(imgui.ImVec2(340, 24), imgui.Cond.Always)
+                imgui.Begin("##streamposhelp", nil, imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoResize + imgui.WindowFlags.NoScrollbar + imgui.WindowFlags.NoInputs + imgui.WindowFlags.NoFocusOnAppearing)
+                    imgui.TextColored(imgui.ImVec4(1.0, 0.84, 0.0, 1.0), u8"ЛКМ / ПКМ / ПРОБЕЛ — закрепить положение")
+                imgui.End()
+                if (os.clock() - (positioningStartTime or 0)) > 0.25 and (isKeyJustPressed(0x01) or isKeyJustPressed(0x02) or isKeyJustPressed(0x20) or imgui.IsMouseClicked(0) or imgui.IsMouseClicked(1)) then
+                    streamHudPositioning = false
+                    saveSettings()
+                    showToastQuick("Позиция сохранена", "Счётчик объектов в стриме закреплён")
+                end
+            end
+
             local streamCount = 0
             local okAll, objs = pcall(getAllObjects)
             if okAll and objs then
@@ -26655,8 +26823,11 @@ do
                 for _ in pairs(knownMapObjects) do knownCount = knownCount + 1 end
             end
 
-            local boxW, boxH = 215, 58
-            imgui.SetNextWindowPos(imgui.ImVec2(sw - boxW - 18, 18), imgui.Cond.FirstUseEver)
+            local px = streamHudPosX or (sw - boxW - 18)
+            local py = streamHudPosY or 18
+            px = math.max(0, math.min(px, sw - boxW))
+            py = math.max(0, math.min(py, sh - boxH))
+            imgui.SetNextWindowPos(imgui.ImVec2(px, py), imgui.Cond.Always)
             imgui.SetNextWindowSize(imgui.ImVec2(boxW, boxH), imgui.Cond.Always)
             imgui.PushStyleVarFloat(imgui.StyleVar.WindowRounding, 6.0)
             imgui.PushStyleColor(imgui.Col.WindowBg, imgui.ImVec4(0.06, 0.07, 0.09, 0.86))
@@ -28282,7 +28453,7 @@ do
 end
 
 local mainFrame = imgui.OnFrame(
-    function() return winOpen[0] and not quickTexPositioning and not quickObjPositioning and not quickGrpPositioning and not dirHelperPositioning end,
+    function() return winOpen[0] and not quickTexPositioning and not quickObjPositioning and not quickGrpPositioning and not dirHelperPositioning and not streamHudPositioning end,
     function()
         UpdateAnimations()
         resetTexCounter()
@@ -28438,7 +28609,7 @@ local mainFrame = imgui.OnFrame(
             local _favTotal = 0; for _ in pairs(favorites) do _favTotal = _favTotal + 1 end
             local function openCatalogReset()
                 SwitchTab(0); selectedObj = nil; ctxCat = nil; ctxCatPos = nil
-                activeInterior = nil; activeCatFilter = 0; catGameMode = 1; objCategories = gtaSaCategories; catCounts = gtaCatCounts; imgui.StrCopy(searchBuf, ''); applyFilter()
+                activeInterior = nil; activeCatFilter = 0; activeSubCatFilter = nil; activeParentCatIdx = nil; catGameMode = 1; objCategories = gtaSaCategories; catCounts = gtaCatCounts; imgui.StrCopy(searchBuf, ''); applyFilter()
             end
 
             if uiSidebarCompact then
@@ -29741,7 +29912,7 @@ local mainFrame = imgui.OnFrame(
                 local desiredMode, desiredBlock = nil, nil
                 if (winOpen[0] or gboxActive or prefabPlaying or objScanGroupPromptOpen or objListWinOpen[0] or vwWinOpen[0] or (arrayWinOpen and arrayWinOpen[0])) and not sampIsChatInputActive() and not sampIsDialogActive() then
                     desiredMode, desiredBlock = 3, false
-                elseif (quickTexPositioning or quickObjPositioning or quickGrpPositioning or dirHelperPositioning)
+                elseif (quickTexPositioning or quickObjPositioning or quickGrpPositioning or dirHelperPositioning or streamHudPositioning)
                 and not sampIsChatInputActive() and not sampIsDialogActive() then
                     desiredMode, desiredBlock = 3, false
                 elseif worldEditorActive and not sampIsChatInputActive() and not sampIsDialogActive() then

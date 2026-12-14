@@ -1,5 +1,887 @@
 {
-  "version": "8.4",
-  "url": "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/tmtools.lua",
-  "changelog": "ФИКС 8.4\nДата: 10.12.2026\n\n1. Исправлена ошибка, из-за которой при пролистывании каталога заканчивалась память D3D9 и картинки переставали грузиться: добавлен скользящий кэш страниц с автоматической очисткой старых превью и освобождением памяти.\n2. Исправлено ложное «НЕТ ФОТО» и просадка FPS при временной нехватке видеопамяти (безопасная повторная попытка загрузки).\n3. Убраны перехваты фокуса у оверлейных панелей для стабильного ввода в поиске."
+    "version":  "8.4",
+    "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/tmtools.lua",
+    "changelog":  "ОБНОВЛЕНИЕ 8.4\nДата: 14.12.2026\n\n1. Автозагрузка недостающих изображений интерфейса, FAQ и интерьеров прямо с GitHub при обновлении.\n2. Исправлен скользящий кэш превью объектов (убрано «НЕТ ФОТО» после 18-й страницы).\n3. Сброс подкатегории «Стены» при переходе в Каталог объектов.\n4. Настройка позиции счётчика стрима, автоупаковка префаба в группу (/gr), подсказка Alt (1°) и оформление /objlist.",
+    "resources":  [
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/logotmt.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\logotmt.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_ads.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_ads.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_airport.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_airport.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_barrel.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_barrel.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_beach.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_beach.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_bed.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_bed.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_boat.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_boat.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_box.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_box.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_bridge.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_bridge.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_building.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_building.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_casino.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_casino.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_cemetery.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_cemetery.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_church.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_church.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_club.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_club.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_construction.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_construction.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_crane.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_crane.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_factory.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_factory.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_fence.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_fence.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_fire.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_fire.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_flower.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_flower.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_food.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_food.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_fountain.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_fountain.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_furniture.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_furniture.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_fx.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_fx.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_garage.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_garage.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_gas.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_gas.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_grass.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_grass.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_hospital.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_hospital.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_house.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_house.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_kitchen.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_kitchen.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_light.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_light.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_material.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_material.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_military.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_military.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_moto.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_moto.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_pipe.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_pipe.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_plane.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_plane.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_playground.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_playground.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_pole.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_pole.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_police.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_police.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_pool.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_pool.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_port.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_port.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_rail.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_rail.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_road.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_road.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_rock.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_rock.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_shop.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_shop.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_sign.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_sign.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_sport.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_sport.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_statue.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_statue.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_street.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_street.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_tech.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_tech.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_trash.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_trash.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_tree.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_tree.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_tunnel.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_tunnel.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_vehicle.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_vehicle.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_water.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_water.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/tmt-images/cat_weapon.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\tmt-images\\cat_weapon.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/FAQ/catalogue-objects.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\FAQ\\catalogue-objects.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/FAQ/cmaps.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\FAQ\\cmaps.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/FAQ/colors.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\FAQ\\colors.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/FAQ/create-object.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\FAQ\\create-object.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/FAQ/edit-map.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\FAQ\\edit-map.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/FAQ/event-blocks.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\FAQ\\event-blocks.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/FAQ/faq-banner.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\FAQ\\faq-banner.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/FAQ/groups.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\FAQ\\groups.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/FAQ/gtaweapon3_en.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\FAQ\\gtaweapon3_en.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/FAQ/materials.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\FAQ\\materials.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/FAQ/mt.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\FAQ\\mt.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/FAQ/mtcolor.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\FAQ\\mtcolor.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/FAQ/mts.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\FAQ\\mts.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/FAQ/mtset0.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\FAQ\\mtset0.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/FAQ/nofocus-yesfocus.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\FAQ\\nofocus-yesfocus.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/FAQ/own-commands.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\FAQ\\own-commands.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/FAQ/ploskosti.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\FAQ\\ploskosti.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/FAQ/text.png",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\FAQ\\text.png"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/FAQ/webdings_en.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\FAQ\\webdings_en.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/FAQ/webdings_ru.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\FAQ\\webdings_ru.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/FAQ/wingdings_en.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\FAQ\\wingdings_en.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/FAQ/wingdings_ru.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\FAQ\\wingdings_ru.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/8track.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\8track.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/abatoir.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\abatoir.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/airpor2.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\airpor2.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/airport.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\airport.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/ammun1.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\ammun1.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/ammun2.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\ammun2.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/ammun3.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\ammun3.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/ammun4.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\ammun4.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/ammun5.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\ammun5.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/atriume.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\atriume.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/bar1.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\bar1.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/bar2.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\bar2.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/barber2.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\barber2.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/barber3.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\barber3.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/barbers.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\barbers.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/bdups.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\bdups.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/bdups1.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\bdups1.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/bikesch.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\bikesch.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/brothel.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\brothel.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/brothl1.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\brothl1.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/brothl2.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\brothl2.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/burhous.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\burhous.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/carls.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\carls.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/carmod1.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\carmod1.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/carmod2.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\carmod2.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/carmod3.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\carmod3.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/carter.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\carter.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/casino2.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\casino2.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/changer.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\changer.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/clothgp.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\clothgp.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/cschp.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\cschp.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/csdesgn.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\csdesgn.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/csexl.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\csexl.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/cssprt.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\cssprt.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/damin.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\damin.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/deshous.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\deshous.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/diner1.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\diner1.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/diner2.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\diner2.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/dirbike.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\dirbike.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/drives.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\drives.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/fdburg.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\fdburg.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/fdchick.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\fdchick.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/fddonut.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\fddonut.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/fdpiza.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\fdpiza.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/fdrest1.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\fdrest1.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/gang.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\gang.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/genotb.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\genotb.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/genwrhs.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\genwrhs.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/gf1.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\gf1.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/gf2.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\gf2.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/gf3.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\gf3.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/gf4.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\gf4.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/gf5.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\gf5.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/gf6.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\gf6.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/gym1.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\gym1.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/gym2.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\gym2.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/gym3.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\gym3.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/interior-1.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\interior-1.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/interior-10.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\interior-10.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/interior-10-2.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\interior-10-2.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/interior-11.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\interior-11.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/interior-1-2.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\interior-1-2.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/interior-1-3.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\interior-1-3.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/interior-14.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\interior-14.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/interior-15.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\interior-15.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/interior-16.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\interior-16.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/interior-2.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\interior-2.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/interior-2-2.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\interior-2-2.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/interior-9.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\interior-9.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/jetint.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\jetint.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/jump2.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\jump2.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/lacrak.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\lacrak.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/lacs1.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\lacs1.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/lahs1a.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\lahs1a.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/lahs1b.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\lahs1b.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/lahs2a.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\lahs2a.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/lahs2b.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\lahs2b.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/lahsb1.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\lahsb1.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/lahsb2.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\lahsb2.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/lahsb3.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\lahsb3.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/lahsb4.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\lahsb4.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/lahss6.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\lahss6.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/lastrip.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\lastrip.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/maddogs.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\maddogs.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/mafcas.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\mafcas.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/moroom.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\moroom.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/motel1.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\motel1.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/oglocs.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\oglocs.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/paper.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\paper.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/pdomes.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\pdomes.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/police1.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\police1.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/police2.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\police2.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/police3.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\police3.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/police4.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\police4.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/rcplay.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\rcplay.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/rest2.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\rest2.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/ryders.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\ryders.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/sexshop.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\sexshop.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/sfhsb1.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\sfhsb1.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/sfhsb3.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\sfhsb3.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/sfhsm1.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\sfhsm1.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/sfhsm2.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\sfhsm2.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/sfhss1.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\sfhss1.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/sfhss2.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\sfhss2.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/smashtv.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\smashtv.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/strip2.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\strip2.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/studio.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\studio.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/svcunt.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\svcunt.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/svgnmt1.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\svgnmt1.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/svgnmt2.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\svgnmt2.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/svhot1.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\svhot1.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/svlabig.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\svlabig.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/svlamd.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\svlamd.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/svlasm.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\svlasm.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/svsfbg.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\svsfbg.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/svsfmd.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\svsfmd.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/svsfsm.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\svsfsm.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/svvgho1.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\svvgho1.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/svvgho2.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\svvgho2.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/svvgmd.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\svvgmd.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/sweets.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\sweets.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/tatto2.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\tatto2.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/tatto3.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\tatto3.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/tattoo.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\tattoo.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/tricas.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\tricas.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/tsdiner.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\tsdiner.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/ufobar.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\ufobar.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/vghsb1.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\vghsb1.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/vghsb3.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\vghsb3.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/vghsm2.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\vghsm2.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/vghsm3.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\vghsm3.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/vghss1.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\vghss1.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/vgshm2.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\vgshm2.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/vgshm3.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\vgshm3.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/vgshs2.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\vgshs2.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/wuzibet.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\wuzibet.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/x7-11b.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\x7-11b.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/x7-11c.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\x7-11c.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/x7-11d.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\x7-11d.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/x7-11s.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\x7-11s.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/x711s2.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\x711s2.jpg"
+                      },
+                      {
+                          "url":  "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/resources/interiors/x711s3.jpg",
+                          "path":  "resource\\Trinity Mapper Tools Resource\\interiors\\x711s3.jpg"
+                      }
+                  ]
 }
