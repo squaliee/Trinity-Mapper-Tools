@@ -3,7 +3,7 @@
 --  AUTHOR BBBBBB-Bohdan Nominov | t.me/sigmasay
 -- ============================================================
 
-SCRIPT_VERSION      = "8.5"
+SCRIPT_VERSION      = "8.51"
 UPDATE_VERSION_URL  = "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/version.json"
 UPDATE_FALLBACK_URL = "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/tmtools-8.0.lua"
 
@@ -29027,14 +29027,10 @@ local mainFrame = imgui.OnFrame(
             lastFilterSig = currentFilterSig
         end
         
-        -- ESC: закрыть детальный просмотр или всЄ окно
-        if isKeyJustPressed(0x1B) then
-            if selectedObj then
-                selectedObj = nil
-            else
-                winOpen[0] = false
-            
-            end
+        -- —брос залипшего ESC в ImGui (если WM_KEYUP не дошЄл до mimgui после закрыти€ окна)
+        local _ioEsc = imgui.GetIO()
+        if _ioEsc.KeysDown[0x1B] and not isKeyDown(0x1B) then
+            _ioEsc.KeysDown[0x1B] = false
         end
 
         applyTheme(currentTheme)
@@ -30627,6 +30623,8 @@ local mainFrame = imgui.OnFrame(
         end
     end)
 
+local escConsumedByTextInput = false
+
 function onWindowMessage(msg, wparam, lparam)
     if (msg == 0x100 or msg == 0x101) and wparam == 0x1B then
         if worldEditorActive then
@@ -30674,24 +30672,50 @@ function onWindowMessage(msg, wparam, lparam)
             return
         end
         if arrayWinOpen and arrayWinOpen[0] then
+            local okIo, io = pcall(imgui.GetIO)
+            if okIo and io and io.WantTextInput then
+                if msg == 0x100 then escConsumedByTextInput = true end
+                return
+            end
+            if escConsumedByTextInput then
+                if msg == 0x101 then escConsumedByTextInput = false end
+                return
+            end
             consumeWindowMessage(true, false)
-            arrayWinOpen[0] = false
+            if msg == 0x101 then
+                arrayWinOpen[0] = false
+                if okIo and io then io.KeysDown[0x1B] = false end
+            end
             return
         end
         if themePickerOpen then
             consumeWindowMessage(true, false)
-            if msg == 0x100 then
+            if msg == 0x101 then
                 themePickerOpen = false
                 winOpen[0] = true
+                local okIo, io = pcall(imgui.GetIO)
+                if okIo and io then io.KeysDown[0x1B] = false end
             end
             return
         end
         if winOpen[0] then
+            local okIo, io = pcall(imgui.GetIO)
+            if okIo and io and io.WantTextInput then
+                if msg == 0x100 then escConsumedByTextInput = true end
+                return
+            end
+            if escConsumedByTextInput then
+                if msg == 0x101 then escConsumedByTextInput = false end
+                return
+            end
             consumeWindowMessage(true, false)
-            if selectedObj then
-                selectedObj = nil
-            else
-                winOpen[0] = false
+            if msg == 0x101 then
+                if selectedObj then
+                    selectedObj = nil
+                else
+                    winOpen[0] = false
+                end
+                if okIo and io then io.KeysDown[0x1B] = false end
             end
             return
         end
