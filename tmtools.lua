@@ -52,11 +52,27 @@ toast_tex    = nil
 toast_tex_id = nil
 toast_font  = nil
 
+toast_compact = false
+
 function showToastQuick(title, subtitle)
-    toast_text  = safeCP1251(title or "")
-    toast_text2 = safeCP1251(subtitle or "")
-    toast_tex   = nil
-    toast_timer = 145
+    toast_text    = safeCP1251(title or "")
+    toast_text2   = safeCP1251(subtitle or "")
+    toast_tex     = nil
+    toast_compact = false
+    toast_timer   = 145
+end
+
+function showChatToast(nick, msg)
+    local sNick = safeCP1251(nick or "")
+    local sMsg  = safeCP1251(msg or "")
+    if #sMsg > 42 then
+        sMsg = sMsg:sub(1, 39) .. "..."
+    end
+    toast_text    = sNick
+    toast_text2   = sMsg
+    toast_tex     = nil
+    toast_compact = true
+    toast_timer   = 145
 end
 
 checkboxRenderAll = false
@@ -7491,6 +7507,7 @@ local function saveSettings()
         },
         mapperchat = {
             samp_relay = tostring(chatToSampEnabled),
+            toast_notify = tostring(chatToastEnabled),
         },
         streamlimits = {
             enabled = tostring(streamLimitsEnabled),
@@ -7737,9 +7754,11 @@ local ini = inicfg.load(defaultIni, INI_PATH)
         streamLimitsEnabled = false
     end
     if ini and ini.mapperchat then
-        chatToSampEnabled = iniTrue(ini.mapperchat.samp_relay)
+        chatToSampEnabled = (ini.mapperchat.samp_relay ~= nil) and iniTrue(ini.mapperchat.samp_relay) or true
+        chatToastEnabled  = (ini.mapperchat.toast_notify ~= nil) and iniTrue(ini.mapperchat.toast_notify) or true
     else
         chatToSampEnabled = true
+        chatToastEnabled  = true
     end
     if ini and ini.ui then
         uiMenuStyle      = 2 -- Карточки (Modern)
@@ -16232,20 +16251,28 @@ toastFrame = imgui.OnFrame(
 
         local titleStr = safeU8(toast_text or "")
         local subStr   = safeU8(toast_text2 or "")
+        local isCmp    = (toast_compact == true)
 
-        local tex = getLogoTex()
-        local iconW = tex and 68.0 or 20.0
-        local headerW = imgui.CalcTextSize(safeU8("TMT Mapper")).x
+        local tex = (not isCmp) and getLogoTex() or nil
+        local iconW = tex and 68.0 or (isCmp and 12.0 or 20.0)
+        local headerW = isCmp and 0.0 or imgui.CalcTextSize(safeU8("TMT Mapper")).x
         local titleW  = imgui.CalcTextSize(titleStr).x
         local subW    = (subStr ~= "") and imgui.CalcTextSize(subStr).x or 0.0
 
         local maxContentW = math.max(headerW, math.max(titleW, subW))
-        local winW = math.max(360.0, math.min(560.0, iconW + maxContentW + 36.0))
-        local contentAreaW = winW - iconW - 24.0
+        local winW = isCmp
+            and math.max(210.0, math.min(340.0, maxContentW + 30.0))
+            or  math.max(360.0, math.min(560.0, iconW + maxContentW + 36.0))
+        local contentAreaW = winW - iconW - 20.0
 
-        local subLines = (subStr ~= "") and math.max(1, math.ceil(subW / contentAreaW)) or 0
-        local titleLines = math.max(1, math.ceil(titleW / contentAreaW))
-        local winH = math.max(82.0, 36.0 + titleLines * 18.0 + subLines * 17.0 + 10.0)
+        local winH
+        if isCmp then
+            winH = 54.0
+        else
+            local subLines = (subStr ~= "") and math.max(1, math.ceil(subW / contentAreaW)) or 0
+            local titleLines = math.max(1, math.ceil(titleW / contentAreaW))
+            winH = math.max(82.0, 36.0 + titleLines * 18.0 + subLines * 17.0 + 10.0)
+        end
         local slide = (1.0 - alpha) * 40.0
 
         imgui.SetNextWindowPos(imgui.ImVec2(sw - winW - 16.0 + slide, sh - winH - 16.0), imgui.Cond.Always)
@@ -16266,18 +16293,28 @@ toastFrame = imgui.OnFrame(
                 imgui.SetCursorPos(imgui.ImVec2(12, logoY))
                 imgui.Image(tex, imgui.ImVec2(50, logoH))
                 imgui.SetCursorPos(imgui.ImVec2(70, 9))
+            elseif isCmp then
+                imgui.SetCursorPos(imgui.ImVec2(12, 8))
             else
                 imgui.SetCursorPos(imgui.ImVec2(14, 9))
             end
 
             imgui.BeginGroup()
-                imgui.TextColored(accentColor(), safeU8("TMT Mapper"))
-                imgui.Spacing()
-                imgui.TextColored(themeTextVec4(0.95), titleStr)
+                if not isCmp then
+                    imgui.TextColored(accentColor(), safeU8("TMT Mapper"))
+                    imgui.Spacing()
+                    imgui.TextColored(themeTextVec4(0.95), titleStr)
+                else
+                    imgui.TextColored(accentColor(), titleStr)
+                end
                 if subStr ~= "" then
-                    imgui.PushTextWrapPos(imgui.GetCursorPosX() + contentAreaW)
-                    imgui.TextColored(imgui.ImVec4(0.68, 0.68, 0.68, 1.0), subStr)
-                    imgui.PopTextWrapPos()
+                    if isCmp then
+                        imgui.TextColored(themeTextVec4(0.88), subStr)
+                    else
+                        imgui.PushTextWrapPos(imgui.GetCursorPosX() + contentAreaW)
+                        imgui.TextColored(imgui.ImVec4(0.68, 0.68, 0.68, 1.0), subStr)
+                        imgui.PopTextWrapPos()
+                    end
                 end
             imgui.EndGroup()
 
@@ -21891,6 +21928,11 @@ local function renderTabSettings()
             u8"Новые сообщения общего чата будут выводиться в игровой чат как [Мапперский Чат].",
             chatToSampEnabled,
             function() chatToSampEnabled = not chatToSampEnabled; saveSettings() end)
+        renderToggleCard("chat_toast_enable", fa.ICON_BELL,
+            u8"Уведомления в углу экрана о сообщениях чата",
+            u8"Показывать всплывающее уведомление (toast), когда кто-то пишет в чат или кидает скриншот.",
+            chatToastEnabled,
+            function() chatToastEnabled = not chatToastEnabled; saveSettings() end)
         local notifBtnCol = (tTheme and tTheme.Button) or imgui.ImVec4(0.18, 0.18, 0.18, 1.0)
         imgui.PushStyleColor(imgui.Col.Button, notifBtnCol)
         if imgui.Button(fa.ICON_ARROWS .. u8"  Изменить позицию счётчика стрима##streamhudpos", imgui.ImVec2(280, 26)) then
@@ -26526,6 +26568,7 @@ end
 tmtChatActiveCh      = tmtChatActiveCh or { type = "global", id = "global", name = "Общий чат" }
 tmtChatUnreadMap     = tmtChatUnreadMap or {}
 if chatToSampEnabled == nil then chatToSampEnabled = true end
+if chatToastEnabled == nil then chatToastEnabled = true end
 
 tmtChatPrefs = tmtChatPrefs or {
     customNick = "",
@@ -27106,6 +27149,17 @@ function pollTmtChatAsync()
                                             pcall(sampAddChatMessage, string.format("{38BDF8}[ЛС Маппер] {FFFFFF}%s: {E5E7EB}%s", dNick, dMsg), -1)
                                         end
                                     end
+                                    if chatToastEnabled and itemNick ~= myNick then
+                                        local tNick = safeDecodeU8(itemNick)
+                                        local hasShot = cleanTxt:find("%[IMG:https?://") ~= nil
+                                        local cleanBody = safeDecodeU8(cleanTxt:gsub("%[IMG:https?://[^%]]+%]", ""):gsub("%[INVITE:[^%]]+%]", ""):gsub("^%s+", ""))
+                                        local nickHdr = (chType == "dm") and (tNick .. " (ЛС)") or ((chType == "group") and (tNick .. " (Группа)") or tNick)
+                                        if hasShot then
+                                            showChatToast(nickHdr, "Отправил(а) скриншот" .. (cleanBody ~= "" and (": " .. cleanBody) or ""))
+                                        else
+                                            showChatToast(nickHdr, cleanBody)
+                                        end
+                                    end
                                 end
                             end
                             if idn > maxId then maxId = idn end
@@ -27185,7 +27239,7 @@ function pollTmtChatAsync()
     end
 
     local interval = (activeTab == 20) and 6.0 or (chatToSampEnabled and 8.0 or 20.0)
-    if (winOpen[0] or chatToSampEnabled) and not tmtChatFetching and (os.clock() - tmtChatLastFetch) >= interval then
+    if (winOpen[0] or chatToSampEnabled or chatToastEnabled) and not tmtChatFetching and (os.clock() - tmtChatLastFetch) >= interval then
         fetchTmtChat(false)
     end
 end
@@ -27681,6 +27735,11 @@ function renderTabChat()
         local relayBool = imgui.new.bool(chatToSampEnabled)
         if imgui.Checkbox(u8"В чат SA-MP (/mc)##chat_sb_relay", relayBool) then
             chatToSampEnabled = relayBool[0]
+            saveSettings()
+        end
+        local toastBool = imgui.new.bool(chatToastEnabled)
+        if imgui.Checkbox(u8"Уведомл. в углу##chat_sb_toast", toastBool) then
+            chatToastEnabled = toastBool[0]
             saveSettings()
         end
 
@@ -32584,11 +32643,73 @@ sampRegisterChatCommand("mc", function(arg)
     sendTmtChatMessage(safeU8(txt), true)
 end)
 
+local function cmd_tmtmembers()
+    if fetchTmtChat then pcall(fetchTmtChat, false) end
+
+    local myId = -1
+    local myNick = ""
+    local okId, resId, pid = pcall(sampGetPlayerIdByCharHandle, PLAYER_PED)
+    if okId and resId and type(pid) == "number" and pid >= 0 then
+        myId = pid
+        local okN, n = pcall(sampGetPlayerNickname, pid)
+        if okN and n then myNick = tostring(n) end
+    end
+
+    local onlineMap = {}
+    local maxId = sampGetMaxPlayerId and sampGetMaxPlayerId(false) or 999
+    for id = 0, maxId do
+        if id == myId or (sampIsPlayerConnected and sampIsPlayerConnected(id)) then
+            local okN, n = pcall(sampGetPlayerNickname, id)
+            if okN and n and n ~= "" then
+                onlineMap[n:lower()] = { id = id, nick = n }
+            end
+        end
+    end
+
+    local found = {}
+    local seen = {}
+    if myNick ~= "" then
+        found[#found + 1] = { nick = myNick, id = myId, ver = "v" .. tostring(SCRIPT_VERSION or "8.52"), isMe = true }
+        seen[myNick:lower()] = true
+    end
+
+    if tmtChatKnownUsers then
+        for un, ud in pairs(tmtChatKnownUsers) do
+            local low = tostring(un):lower()
+            if not seen[low] and onlineMap[low] then
+                found[#found + 1] = {
+                    nick = onlineMap[low].nick,
+                    id   = onlineMap[low].id,
+                    ver  = tostring(ud.version or ""),
+                    isMe = false
+                }
+                seen[low] = true
+            end
+        end
+    end
+
+    sampAddChatMessage(string.format("{FF9326}[TMT] {FFFFFF}Пользователи скрипта онлайн на сервере (%d):", #found), -1)
+    for _, u in ipairs(found) do
+        local vTag = (u.ver ~= "") and (" {94A3B8}[" .. u.ver .. "]") or ""
+        local meTag = u.isMe and " {4ADE80}(Вы)" or ""
+        sampAddChatMessage(string.format("  {FF9326}• {FFFFFF}%s {CFCFCF}[ID: %d]%s%s", u.nick, u.id, vTag, meTag), -1)
+    end
+end
+
+sampRegisterChatCommand("tmtmembers", cmd_tmtmembers)
+sampRegisterChatCommand("tmembers", cmd_tmtmembers)
+sampRegisterChatCommand("tmem", cmd_tmtmembers)
+
+sampRegisterChatCommand("mctest", function()
+    showChatToast("Sean_Verstein", "Привет! Это очень длинное тестовое сообщение для проверки троеточия в конце уведомления")
+    sampAddChatMessage("{FF9326}[Мапперский Чат] {FFFFFF}Sean_Verstein: {E5E7EB}Тестовое уведомление о сообщении и скриншоте!", -1)
+end)
+
 lua_thread.create(function()
     while not isSampAvailable() do wait(200) end
     while true do
         wait(250)
-        if chatToSampEnabled and not winOpen[0] and pollTmtChatAsync then
+        if (chatToSampEnabled or chatToastEnabled) and not winOpen[0] and pollTmtChatAsync then
             pcall(pollTmtChatAsync)
         end
     end
