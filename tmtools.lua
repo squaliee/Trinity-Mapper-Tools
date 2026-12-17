@@ -3,7 +3,7 @@
 --  AUTHOR BBBBBB-Bohdan Nominov | t.me/sigmasay
 -- ============================================================
 
-SCRIPT_VERSION      = "8.51"
+SCRIPT_VERSION      = "8.52"
 UPDATE_VERSION_URL  = "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/version.json"
 UPDATE_FALLBACK_URL = "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/tmtools-8.0.lua"
 
@@ -7489,6 +7489,9 @@ local function saveSettings()
         edpreview = {
             enabled = tostring(editPreviewEnabled),
         },
+        mapperchat = {
+            samp_relay = tostring(chatToSampEnabled),
+        },
         streamlimits = {
             enabled = tostring(streamLimitsEnabled),
             x       = tostring(streamHudPosX or ""),
@@ -7732,6 +7735,11 @@ local ini = inicfg.load(defaultIni, INI_PATH)
         streamHudPosY = tonumber(ini.streamlimits.y)
     else
         streamLimitsEnabled = false
+    end
+    if ini and ini.mapperchat then
+        chatToSampEnabled = iniTrue(ini.mapperchat.samp_relay)
+    else
+        chatToSampEnabled = true
     end
     if ini and ini.ui then
         uiMenuStyle      = 2 -- Карточки (Modern)
@@ -8433,7 +8441,61 @@ WALL_PRIORITY_IDS = {
 activeSubCatFilter = nil
 activeParentCatIdx = nil
 
-local function buildWallsCategory()
+local function buildMapperCategory(catKey, catName, catImg, subDefs)
+    local allMap = {}
+    local subs = {}
+    for _, sd in ipairs(subDefs) do
+        local sm = {}
+        for _, idn in ipairs(sd.ids) do
+            sm[idn] = true
+            allMap[idn] = true
+        end
+        table.insert(subs, {
+            key    = sd.key,
+            name   = sd.name,
+            img    = sd.img or catImg or "cat_box.png",
+            id_map = sm,
+            count  = #sd.ids,
+            keys   = {}
+        })
+    end
+    return {
+        key           = catKey,
+        name          = catName,
+        img           = catImg or "cat_box.png",
+        id_map        = allMap,
+        subcategories = subs,
+        keys          = {}
+    }
+end
+
+local buildWallsCategory
+
+local function buildMapperCategoriesList()
+    return {
+        buildWallsCategory(),
+        buildMapperCategory("floors_panels", "Полы, потолки и панели", "cat_construction.png", {
+            { key = "fp_panels", name = "Панели, полы и потолки", img = "cat_construction.png", ids = {19375,19376,19377,19378,19379,19380,19381,19382,18887,18888,19466,6959,8661,8947,3095,2927,2929,19540,19541,19542,19543,19544,19545,19546,19547,19548,19549,19550,19551,19552,19553,19554,19555} },
+            { key = "fp_planes", name = "Плоскости под текст (без колл.)", img = "cat_material.png", ids = {19475,19476,19477,19478,19479,19480,19481,19482,19483} },
+        }),
+
+        buildMapperCategory("mapper_lights", "Техническое освещение", "cat_light.png", {
+            { key = "ml_point",   name = "Точечный свет (PointLight)", img = "cat_light.png",      ids = {19281,19282,19283,19284,19285,19286,19287,19288,19289,19290,19291,19292,19293,19294,19295,19296,19297,19298,354} },
+            { key = "ml_neon",    name = "Неон и стробоскопы",         img = "cat_light.png",      ids = {18646,18647,18648,18649,18650,18651,18652,18653,18654,18655,18656,18657,18658} },
+            { key = "ml_bollard", name = "Светящиеся маячки",          img = "cat_light.png",      ids = {19121,19122,19123,19124,19125,19126,19127,19128,19129} },
+        }),
+        buildMapperCategory("mapper_nocoll_fx", "Без коллизии и анимации", "cat_fx.png", {
+            { key = "fx_nocoll",  name = "Плоскости без колл. и пустышки", img = "cat_fx.png",     ids = {19475,19476,19477,19478,19479,19480,19481,19482,19483,18631,19300} },
+            { key = "fx_arrows",  name = "Стрелки, маркеры и пикапы",      img = "cat_sign.png",   ids = {19130,19131,19132,19133,19134,19135,19197,19198,19605,19606,19607,1239,1240,1241,1242,1272,1273,1274,1275,1276,1277,1310,1313,1314,1318,1559} },
+            { key = "fx_fire",    name = "Огонь и камин (аним.)",          img = "cat_fire.png",   ids = {18688,18689,18690,18691,18692,18693,18694,18701,11725,19632} },
+            { key = "fx_smoke",   name = "Дым, пар и взрывы (аним.)",      img = "cat_fx.png",     ids = {18673,18674,18675,18676,18677,18678,18679,18680,18681,18682,18683,18684,18685,18686,18696} },
+            { key = "fx_water",   name = "Вода и частицы (аним.)",         img = "cat_water.png",  ids = {18669,18671,18687,3515,19070,19071,19072,19073,18668,18670,18672,18695,18697,18698,18699,18700,18702} },
+        }),
+
+    }
+end
+
+buildWallsCategory = function()
     local subDefs = {
         { key = "walls_narrow",  name = "Узкие стены",     ids = {19426,19427,19428,19429,19430,19431,19432,19433,19434,19435,19436,19437,19438,19439,19440,19441,19442,19443,19444} },
         { key = "walls_medium",  name = "Средние стены",   ids = {19353,19354,19355,19356,19357,19358,19359,19360,19361,19362,19363,19364,19365,19366,19367,19368,19369,19370,19371,19372,19373} },
@@ -8485,9 +8547,7 @@ function loadIdebaseCategories()
     end
 
     -- Раздел «Мапперские объекты» (кураторские категории мапперов)
-    mapperCategories = {
-        buildWallsCategory()
-    }
+    mapperCategories = buildMapperCategoriesList()
 
     if #allObjects > 0 then
         buildCatCounts()
@@ -16687,45 +16747,78 @@ local function renderTabCategories()
         end
         imgui.Spacing(); imgui.Separator(); imgui.Spacing()
 
-        local PAD = 10
         local avail = imgui.GetContentRegionAvail().x
-        local minCell = 175
-        local cols = math.max(2, math.floor((avail + PAD) / (minCell + PAD)))
-        local cellW = (avail - (cols - 1) * PAD) / cols
-        local col = 0
+        local ac = accentColor()
+        local acU32 = imgui.GetColorU32Vec4(imgui.ImVec4(ac.x, ac.y, ac.z, 1.0))
+        local acSoftU32 = imgui.GetColorU32Vec4(imgui.ImVec4(ac.x, ac.y, ac.z, 0.72))
+        local tTheme = THEMES and THEMES[currentTheme]
+        local cBg = (tTheme and tTheme.ChildBg) or (tTheme and tTheme.FrameBg) or imgui.ImVec4(0.11, 0.11, 0.14, 1.0)
+        local cBgU32 = imgui.GetColorU32Vec4(imgui.ImVec4(cBg.x, cBg.y, cBg.z, 0.96))
+        local isLt = isLightTheme()
 
         for si, sub in ipairs(parentCat.subcategories) do
             if catQuery == "" or cyrLower(sub.name or ""):find(catQuery, 1, true) then
-                if col >= cols then col = 0; imgui.Spacing() end
-                if col > 0 then imgui.SameLine(0, PAD) end
+                if not sub._randPreviewId and sub.id_map then
+                    local pool = {}
+                    for idn, _ in pairs(sub.id_map) do pool[#pool + 1] = idn end
+                    if #pool > 0 then
+                        sub._randPreviewId = pool[math.random(1, #pool)]
+                    end
+                end
 
-                local w, h = cellW, 118
-                imgui.BeginGroup()
-                    local p = imgui.GetCursorScreenPos()
-                    dl:AddRectFilled(p, imgui.ImVec2(p.x + w, p.y + h), 0xFF000000 + cardBgHex(), 10)
-                    imgui.InvisibleButton("##subcatcard_" .. si, imgui.ImVec2(w, h))
-                    if imgui.IsItemClicked(0) then
-                        activeCatFilter = activeParentCatIdx
-                        activeSubCatFilter = sub
-                        activeInterior = nil
-                        imgui.StrCopy(searchBuf, '')
-                        applyFilter()
-                        SwitchTab(0)
-                    end
-                    local hov = imgui.IsItemHovered()
-                    if hov then
-                        dl:AddRectFilled(p, imgui.ImVec2(p.x + w, p.y + h), 0x15FFFFFF, 10)
-                        dl:AddRect(p, imgui.ImVec2(p.x + w, p.y + h), 0xAA000000 + accentColorHex(), 10)
-                    else
-                        dl:AddRect(p, imgui.ImVec2(p.x + w, p.y + h), 0x33FFFFFF, 10)
-                    end
-                    dl:AddText(imgui.ImVec2(p.x + 12, p.y + 16), 0xFF000000 + accentColorHex(), fa.ICON_FOLDER_OPEN)
-                    dl:PushClipRect(imgui.ImVec2(p.x + 12, p.y), imgui.ImVec2(p.x + w - 12, p.y + h), true)
-                    dl:AddText(imgui.ImVec2(p.x + 12, p.y + 42), 0xFFFFFFFF, safeU8(sub.name or ""))
-                    dl:AddText(imgui.ImVec2(p.x + 12, p.y + 72), 0xFF000000 + accentColorHex(), tostring(sub.count or 0) .. u8" объектов ->")
-                    dl:PopClipRect()
-                imgui.EndGroup()
-                col = col + 1
+                local w, h = avail, 62
+                local p = imgui.GetCursorScreenPos()
+                imgui.InvisibleButton("##subcatrow_" .. si, imgui.ImVec2(w, h))
+                local clicked = imgui.IsItemClicked(0)
+                local hov = imgui.IsItemHovered()
+
+                dl:AddRectFilled(p, imgui.ImVec2(p.x + w, p.y + h), cBgU32, 8)
+                if hov then
+                    dl:AddRectFilled(p, imgui.ImVec2(p.x + w, p.y + h), isLt and 0x10000000 or 0x14FFFFFF, 8)
+                    dl:AddRect(p, imgui.ImVec2(p.x + w, p.y + h), acSoftU32, 8, 15, 1.5)
+                else
+                    dl:AddRect(p, imgui.ImVec2(p.x + w, p.y + h), isLt and 0x20000000 or 0x22FFFFFF, 8)
+                end
+
+                -- Превью случайного объекта категории слева
+                local imgSz = 50
+                local ix, iy = p.x + 8, p.y + 6
+                dl:AddRectFilled(imgui.ImVec2(ix, iy), imgui.ImVec2(ix + imgSz, iy + imgSz), 0xFFF2F4F8, 6)
+                local prevTex = sub._randPreviewId and getTex(sub._randPreviewId) or nil
+                if prevTex then
+                    local curAfter = imgui.GetCursorScreenPos()
+                    imgui.SetCursorScreenPos(imgui.ImVec2(ix + 2, iy + 2))
+                    imgui.Image(prevTex, imgui.ImVec2(imgSz - 4, imgSz - 4))
+                    imgui.SetCursorScreenPos(curAfter)
+                else
+                    local fSz = imgui.CalcTextSize(fa.ICON_FOLDER_OPEN)
+                    dl:AddText(imgui.ImVec2(ix + (imgSz - fSz.x) * 0.5, iy + (imgSz - fSz.y) * 0.5), acU32, fa.ICON_FOLDER_OPEN)
+                end
+                dl:AddRect(imgui.ImVec2(ix, iy), imgui.ImVec2(ix + imgSz, iy + imgSz), isLt and 0x24000000 or 0x33FFFFFF, 6)
+
+                -- Название и количество объектов
+                local tx = ix + imgSz + 14
+                dl:PushClipRect(imgui.ImVec2(tx, p.y), imgui.ImVec2(p.x + w - 105, p.y + h), true)
+                dl:AddText(imgui.ImVec2(tx, p.y + 12), acU32, fa.ICON_FOLDER_OPEN)
+                local icW = imgui.CalcTextSize(fa.ICON_FOLDER_OPEN .. "  ").x
+                dl:AddText(imgui.ImVec2(tx + icW, p.y + 12), themeTextU32(0.96), safeU8(sub.name or ""))
+                dl:AddText(imgui.ImVec2(tx, p.y + 34), themeTextU32(0.62), tostring(sub.count or 0) .. u8" объектов")
+                dl:PopClipRect()
+
+                local goTxt = u8"Открыть ->"
+                local goSz = imgui.CalcTextSize(goTxt)
+                dl:AddText(imgui.ImVec2(p.x + w - goSz.x - 16, p.y + (h - goSz.y) * 0.5), hov and acU32 or themeTextU32(0.55), goTxt)
+
+                if clicked then
+                    activeCatFilter = activeParentCatIdx
+                    activeSubCatFilter = sub
+                    activeInterior = nil
+                    imgui.StrCopy(searchBuf, '')
+                    applyFilter()
+                    SwitchTab(0)
+                end
+
+                imgui.Spacing()
             end
         end
         return
@@ -16761,6 +16854,7 @@ local function renderTabCategories()
                 imgui.InvisibleButton("##catcard" .. i, imgui.ImVec2(w, h))
                 if imgui.IsItemClicked(0) then
                     if cat.subcategories and #cat.subcategories > 0 then
+                        for _, sub in ipairs(cat.subcategories) do sub._randPreviewId = nil end
                         activeParentCatIdx = i
                     else
                         activeCatFilter = i
@@ -16923,12 +17017,24 @@ imgui.PopItemWidth()
         if activeInterior then
             imgui.TextColored(accentColorA(1.0), fa.ICON_BUILDING .. "  " .. u8"Интерьер: " .. activeInterior.name .. " (" .. tostring(#(activeInterior.models or {})) .. u8" моделей)")
         else
-            local catName = (activeCatFilter > 0 and objCategories[activeCatFilter] and objCategories[activeCatFilter].name) or u8"Все объекты"
+            local catName = safeU8((activeCatFilter > 0 and objCategories[activeCatFilter] and objCategories[activeCatFilter].name) or "Все объекты")
             if activeSubCatFilter and activeSubCatFilter.name then
                 catName = catName .. " -> " .. safeU8(activeSubCatFilter.name)
             end
             local modeName = (catGameMode == 4) and u8"Мапперские" or ((catGameMode == 2) and u8"SA-MP" or u8"GTA:SA")
-            imgui.TextColored(accentColorA(1.0), fa.ICON_TAG .. "  " .. u8"Категория: " .. safeU8(catName) .. " (" .. modeName .. ")")
+            imgui.TextColored(accentColorA(1.0), fa.ICON_TAG .. "  " .. u8"Категория: " .. catName .. " (" .. modeName .. ")")
+        end
+        imgui.SameLine()
+        imgui.PushStyleColor(imgui.Col.Button,        imgui.ImVec4(0.76, 0.22, 0.25, 0.92))
+        imgui.PushStyleColor(imgui.Col.ButtonHovered, imgui.ImVec4(0.86, 0.28, 0.31, 1.00))
+        imgui.PushStyleColor(imgui.Col.ButtonActive,  imgui.ImVec4(0.65, 0.16, 0.19, 1.00))
+        imgui.PushStyleColor(imgui.Col.Text,          imgui.ImVec4(1.00, 1.00, 1.00, 1.00))
+        local goBackToCats = imgui.SmallButton(fa.ICON_ARROW_LEFT .. u8" Назад к категориям##backToCats")
+        imgui.PopStyleColor(4)
+        if goBackToCats then
+            if activeParentCatIdx and objCategories[activeParentCatIdx] and objCategories[activeParentCatIdx].subcategories then for _, sub in ipairs(objCategories[activeParentCatIdx].subcategories) do sub._randPreviewId = nil end end
+            SwitchTab(11)
+            return
         end
         imgui.SameLine()
         if imgui.SmallButton(fa.ICON_TIMES .. u8" Сбросить фильтр##clearCatFilter") then
@@ -21780,6 +21886,11 @@ local function renderTabSettings()
             u8"Компактный HUD-индикатор количества объектов в зоне стрима и кэше.",
             streamLimitsEnabled,
             function() streamLimitsEnabled = not streamLimitsEnabled; saveSettings() end)
+        renderToggleCard("chat_samp_enable", fa.ICON_COMMENTS,
+            u8"Показывать Мапперский чат (/mc) в чат SA-MP",
+            u8"Новые сообщения общего чата будут выводиться в игровой чат как [Мапперский Чат].",
+            chatToSampEnabled,
+            function() chatToSampEnabled = not chatToSampEnabled; saveSettings() end)
         local notifBtnCol = (tTheme and tTheme.Button) or imgui.ImVec4(0.18, 0.18, 0.18, 1.0)
         imgui.PushStyleColor(imgui.Col.Button, notifBtnCol)
         if imgui.Button(fa.ICON_ARROWS .. u8"  Изменить позицию счётчика стрима##streamhudpos", imgui.ImVec2(280, 26)) then
@@ -26374,6 +26485,1345 @@ function eblock.render()
 end
 
 themePickerOpen = false
+-- ============================================================================
+-- ОБЩИЙ ЧАТ МАППЕРОВ (SUPABASE, ИСТОРИЯ 72 ЧАСА + ГРУППЫ + ЛИЧКА)
+-- ============================================================================
+;(function()
+local TMT_CHAT_URL = "https://nxfzidxievzfpvnilvub.supabase.co/rest/v1/chat_messages"
+local TMT_CHAT_KEY = "sb_publishable_xfQF3xt2edHgxB-l3EMySQ_TYoUGnBF"
+local TMT_CHAT_PREFS_PATH = getWorkingDirectory() .. "\\config\\tmt_chat_prefs.json"
+
+tmtChatMessages      = tmtChatMessages or {}
+tmtChatLastId        = tmtChatLastId or 0
+tmtChatUnread        = tmtChatUnread or 0
+tmtChatLastFetch     = tmtChatLastFetch or 0
+tmtChatFetching      = false
+tmtChatSending       = false
+tmtChatUploading     = false
+tmtChatError         = nil
+tmtChatInputBuf      = tmtChatInputBuf or imgui.new.char[260]()
+tmtChatNickBuf       = tmtChatNickBuf or imgui.new.char[33]()
+tmtChatSearchBuf     = tmtChatSearchBuf or imgui.new.char[65]()
+tmtChatGrpNameBuf    = tmtChatGrpNameBuf or imgui.new.char[41]()
+tmtChatGrpCodeBuf    = tmtChatGrpCodeBuf or imgui.new.char[25]()
+tmtChatContactBuf    = tmtChatContactBuf or imgui.new.char[33]()
+tmtChatShowGrpModal  = tmtChatShowGrpModal or false
+tmtChatKnownUsers    = tmtChatKnownUsers or {}
+tmtChatUsersPopup    = tmtChatUsersPopup or false
+tmtChatUserFilterBuf = tmtChatUserFilterBuf or imgui.new.char[49]()
+tmtChatScrollBottom  = true
+tmtChatLastSendTime  = tmtChatLastSendTime or 0
+tmtChatViewMode      = tmtChatViewMode or "all" -- "all" | "saved"
+tmtChatZoomUrl       = nil
+tmtChatPendingShot   = tmtChatPendingShot or nil
+
+local function safeDecodeU8(s)
+    s = tostring(s or "")
+    if s == "" then return "" end
+    local ok, res = pcall(function() return safeDecodeU8(s) end)
+    return (ok and res) or s
+end
+tmtChatActiveCh      = tmtChatActiveCh or { type = "global", id = "global", name = "Общий чат" }
+tmtChatUnreadMap     = tmtChatUnreadMap or {}
+if chatToSampEnabled == nil then chatToSampEnabled = true end
+
+tmtChatPrefs = tmtChatPrefs or {
+    customNick = "",
+    muted = {},
+    hidden = {},
+    saved = {},
+    groups = {},   -- { { id = "code", name = "Название" } }
+    contacts = {}, -- { ["Nick"] = true }
+}
+local tmtChatPrefsLoaded = false
+local tmtChatFetchThread = nil
+local tmtChatSendThread  = nil
+local tmtChatDelThread   = nil
+local tmtChatUploadThread = nil
+local tmtChatImgTex      = {}
+local tmtChatImgLoading  = {}
+local tmtChatImgFailed   = {}
+
+local function saveTmtChatPrefs()
+    local okCj, cjson = pcall(require, "cjson")
+    if not okCj or not cjson then return end
+    local okEnc, str = pcall(cjson.encode, tmtChatPrefs)
+    if okEnc and str then
+        local f = io.open(TMT_CHAT_PREFS_PATH, "w")
+        if f then f:write(str); f:close() end
+    end
+end
+
+local function loadTmtChatPrefs()
+    if tmtChatPrefsLoaded then return end
+    tmtChatPrefsLoaded = true
+    local f = io.open(TMT_CHAT_PREFS_PATH, "r")
+    if not f then return end
+    local content = f:read("*a")
+    f:close()
+    local okCj, cjson = pcall(require, "cjson")
+    if okCj and cjson and content and content ~= "" then
+        local okDec, data = pcall(cjson.decode, content)
+        if okDec and type(data) == "table" then
+            tmtChatPrefs.customNick = tostring(data.customNick or "")
+            tmtChatPrefs.muted      = (type(data.muted) == "table") and data.muted or {}
+            tmtChatPrefs.hidden     = (type(data.hidden) == "table") and data.hidden or {}
+            tmtChatPrefs.saved      = (type(data.saved) == "table") and data.saved or {}
+            tmtChatPrefs.groups     = (type(data.groups) == "table") and data.groups or {}
+            tmtChatPrefs.contacts   = (type(data.contacts) == "table") and data.contacts or {}
+            imgui.StrCopy(tmtChatNickBuf, tmtChatPrefs.customNick)
+        end
+    end
+end
+
+local function getLocalMapperIdentity()
+    loadTmtChatPrefs()
+    local nick = "Mapper"
+    local srv = "Trinity GTA"
+    local okId, resId, myId = pcall(sampGetPlayerIdByCharHandle, PLAYER_PED)
+    if okId and resId and type(myId) == "number" and myId >= 0 then
+        local okN, n = pcall(sampGetPlayerNickname, myId)
+        if okN and n and n ~= "" then nick = tostring(n) end
+    end
+    if tmtChatPrefs.customNick and tmtChatPrefs.customNick ~= "" then
+        nick = tmtChatPrefs.customNick
+    else
+        nick = safeU8(nick)
+    end
+    local okS, sName = pcall(sampGetCurrentServerName)
+    if okS and sName and sName ~= "" then
+        srv = tostring(sName):sub(1, 32)
+    else
+        local okIp, ip, port = pcall(sampGetCurrentServerAddress)
+        if okIp and ip then srv = tostring(ip) .. ":" .. tostring(port or "") end
+    end
+    return nick:sub(1, 32), safeU8(srv):sub(1, 32)
+end
+
+local function makeDmPairId(n1, n2)
+    local a = tostring(n1 or "")
+    local b = tostring(n2 or "")
+    if a:lower() <= b:lower() then return a .. "|" .. b else return b .. "|" .. a end
+end
+
+local function parseChannelMessage(rawMsg)
+    local s = tostring(rawMsg or "")
+    local grpId, restG = s:match("^%[CH:grp:([^%]]+)%]%s*(.*)$")
+    if grpId then
+        return "group", grpId, nil, nil, restG
+    end
+    local dmA, dmB, restD = s:match("^%[CH:dm:([^|%]]+)|([^%]]+)%]%s*(.*)$")
+    if dmA and dmB then
+        return "dm", makeDmPairId(dmA, dmB), dmA, dmB, restD
+    end
+    return "global", "global", nil, nil, s
+end
+
+local function isChatMsgOlderThanHours(isoStr, hours)
+    local y, m, d, hh, mm, ss = tostring(isoStr or ""):match("^(%d%d%d%d)%-(%d%d)%-(%d%d)T(%d%d):(%d%d):(%d%d)")
+    if not y then return false end
+    local msgUtc = os.time({
+        year = tonumber(y), month = tonumber(m), day = tonumber(d),
+        hour = tonumber(hh), min = tonumber(mm), sec = tonumber(ss)
+    })
+    if not msgUtc then return false end
+    local nowLocal = os.time()
+    local nowUtc = os.time(os.date("!*t", nowLocal))
+    return (nowUtc - msgUtc) > (hours * 3600)
+end
+
+local function formatChatTimestamp(isoStr)
+    local y, m, d, hh, mm = tostring(isoStr or ""):match("^(%d%d%d%d)%-(%d%d)%-(%d%d)T(%d%d):(%d%d)")
+    if not y then return "" end
+    return string.format("%s.%s %s:%s", d, m, hh, mm)
+end
+
+local function isChatMsgSaved(msgId)
+    local sid = tostring(msgId or "")
+    for _, sm in ipairs(tmtChatPrefs.saved) do
+        if tostring(sm.id or "") == sid then return true end
+    end
+    return false
+end
+
+local function toggleSaveChatMsg(m)
+    local sid = tostring(m.id or "")
+    for i, sm in ipairs(tmtChatPrefs.saved) do
+        if tostring(sm.id or "") == sid then
+            table.remove(tmtChatPrefs.saved, i)
+            saveTmtChatPrefs()
+            return false
+        end
+    end
+    table.insert(tmtChatPrefs.saved, {
+        id = m.id,
+        nick = m.nick,
+        server = m.server,
+        version = m.version,
+        message = m.message,
+        created_at = m.created_at,
+    })
+    saveTmtChatPrefs()
+    return true
+end
+
+local function getChatImgTex(url)
+    if not url or url == "" then return nil end
+    if tmtChatImgTex[url] then return tmtChatImgTex[url] end
+    if tmtChatImgFailed[url] then return nil end
+
+    local hash = tostring(#url) .. "_" .. tostring(url:gsub("[^%w]", ""):sub(-18))
+    local cacheDir = getWorkingDirectory() .. "\\resource\\Trinity Mapper Tools Resource\\gallery_cache"
+    if not doesDirectoryExist(cacheDir) then createDirectory(cacheDir) end
+    local ext = url:lower():match("%.bmp") and ".bmp" or (url:lower():match("%.jpe?g") and ".jpg" or ".png")
+    local localPath = cacheDir .. "\\chat_img_" .. hash .. ext
+
+    if doesFileExist(localPath) then
+        local okT, tex = pcall(imgui.CreateTextureFromFile, localPath)
+        if okT and tex then
+            tmtChatImgTex[url] = tex
+            return tex
+        else
+            tmtChatImgFailed[url] = true
+            return nil
+        end
+    end
+
+    if not tmtChatImgLoading[url] then
+        tmtChatImgLoading[url] = true
+        local dlstatus = require('moonloader').download_status
+        downloadUrlToFile(url, localPath, function(id, status, p1, p2)
+            if status == dlstatus.STATUSEX_ENDDOWNLOAD then
+                tmtChatImgLoading[url] = nil
+                if not doesFileExist(localPath) then
+                    tmtChatImgFailed[url] = true
+                end
+            end
+        end)
+    end
+    return nil
+end
+
+function deleteTmtChatMessage(msgId)
+    if not msgId then return end
+    local sid = tostring(msgId)
+    tmtChatPrefs.hidden[sid] = true
+    saveTmtChatPrefs()
+    for i = #tmtChatMessages, 1, -1 do
+        if tostring(tmtChatMessages[i].id or "") == sid then
+            table.remove(tmtChatMessages, i)
+            break
+        end
+    end
+    local okEff, effil = pcall(require, "effil")
+    if not okEff or not effil then return end
+    local delUrl = TMT_CHAT_URL .. "?id=eq." .. sid
+    tmtChatDelThread = effil.thread(function(url, key)
+        local okR, requests = pcall(require, "requests")
+        if not okR or not requests then return false end
+        pcall(requests.delete, url, {
+            headers = { ["apikey"] = key },
+            timeout = 6
+        })
+        return true
+    end)(delUrl, TMT_CHAT_KEY)
+end
+
+pcall(ffi.cdef, [[
+    int IsClipboardFormatAvailable(unsigned int format);
+    int OpenClipboard(void* hWndNewOwner);
+    int CloseClipboard(void);
+    void* GetClipboardData(unsigned int uFormat);
+    void* GlobalLock(void* hMem);
+    int GlobalUnlock(void* hMem);
+    size_t GlobalSize(void* hMem);
+    unsigned int DragQueryFileA(void* hDrop, unsigned int iFile, char* lpszFile, unsigned int cch);
+]])
+
+function pasteClipboardImageToChat()
+    local user32 = ffi.C
+    local okU, u32 = pcall(ffi.load, "user32")
+    local okK, k32 = pcall(ffi.load, "kernel32")
+    local okS, s32 = pcall(ffi.load, "shell32")
+    if not okU or not okK then return false end
+
+    local hasDib  = (u32.IsClipboardFormatAvailable(8) ~= 0)
+    local hasDrop = (u32.IsClipboardFormatAvailable(15) ~= 0)
+    if not hasDib and not hasDrop then return false end
+
+    if u32.OpenClipboard(nil) == 0 then return false end
+    local outPath, outName = nil, nil
+
+    if hasDib then
+        local hMem = u32.GetClipboardData(8)
+        if hMem ~= nil then
+            local sz = tonumber(k32.GlobalSize(hMem)) or 0
+            local ptr = k32.GlobalLock(hMem)
+            if ptr ~= nil and sz > 40 then
+                local b = ffi.cast("const uint8_t*", ptr)
+                local biSize = b[0] + b[1]*256 + b[2]*65536 + b[3]*16777216
+                local biBitCount = b[14] + b[15]*256
+                local biComp = b[16] + b[17]*256 + b[18]*65536 + b[19]*16777216
+                local biClrUsed = b[32] + b[33]*256 + b[34]*65536 + b[35]*16777216
+                local palBytes = 0
+                if biClrUsed > 0 then
+                    palBytes = biClrUsed * 4
+                elseif biBitCount <= 8 then
+                    palBytes = bit.lshift(1, biBitCount) * 4
+                elseif biComp == 3 and biSize == 40 then
+                    palBytes = 12
+                end
+                local offBits = 14 + biSize + palBytes
+                local fileSize = 14 + sz
+                local hdr = string.char(
+                    0x42, 0x4D,
+                    bit.band(fileSize, 0xFF), bit.band(bit.rshift(fileSize, 8), 0xFF),
+                    bit.band(bit.rshift(fileSize, 16), 0xFF), bit.band(bit.rshift(fileSize, 24), 0xFF),
+                    0, 0, 0, 0,
+                    bit.band(offBits, 0xFF), bit.band(bit.rshift(offBits, 8), 0xFF),
+                    bit.band(bit.rshift(offBits, 16), 0xFF), bit.band(bit.rshift(offBits, 24), 0xFF)
+                )
+                local dibStr = ffi.string(ptr, sz)
+                k32.GlobalUnlock(hMem)
+
+                local cacheDir = getWorkingDirectory() .. "\\resource\\Trinity Mapper Tools Resource\\gallery_cache"
+                if not doesDirectoryExist(cacheDir) then createDirectory(cacheDir) end
+                outName = "clipboard_" .. tostring(os.time()) .. ".bmp"
+                outPath = cacheDir .. "\\" .. outName
+                local wf = io.open(outPath, "wb")
+                if wf then
+                    wf:write(hdr)
+                    wf:write(dibStr)
+                    wf:close()
+                else
+                    outPath = nil
+                end
+            elseif ptr ~= nil then
+                k32.GlobalUnlock(hMem)
+            end
+        end
+    elseif hasDrop and okS then
+        local hDrop = u32.GetClipboardData(15)
+        if hDrop ~= nil then
+            local buf = ffi.new("char[260]")
+            if s32.DragQueryFileA(hDrop, 0, buf, 260) > 0 then
+                local fp = ffi.string(buf)
+                local low = fp:lower()
+                if low:match("%.png$") or low:match("%.jpe?g$") or low:match("%.bmp$") then
+                    outPath = fp
+                    outName = fp:match("([^\\]+)$") or "image.png"
+                end
+            end
+        end
+    end
+
+    u32.CloseClipboard()
+    if outPath and doesFileExist(outPath) then
+        local okT, tex = pcall(imgui.CreateTextureFromFile, outPath)
+        tmtChatPendingShot = {
+            path = outPath,
+            name = outName or "clipboard.bmp",
+            tex  = (okT and tex) or nil,
+        }
+        tmtChatError = nil
+        showToastQuick("Чат", "Картинка из буфера прикреплена")
+        return true
+    end
+    return false
+end
+
+function prepareLatestScreenshotPreview()
+    local baseDir = getScreensDirectory and getScreensDirectory() or nil
+    local candDirs = {}
+    if baseDir then
+        candDirs[#candDirs + 1] = baseDir
+        local parentDir = baseDir:match("^(.*)\\[^\\]+$")
+        if parentDir then
+            candDirs[#candDirs + 1] = parentDir .. "\\Trinity GTA screens"
+        end
+    end
+    local profScreens = (os.getenv("USERPROFILE") or "") .. "\\Documents\\GTA San Andreas User Files\\SAMP\\Trinity GTA screens"
+    candDirs[#candDirs + 1] = profScreens
+
+    local bestDir, latestName, bestTime = nil, nil, -1
+    local seen = {}
+    for _, d in ipairs(candDirs) do
+        if d and not seen[d] and doesDirectoryExist(d) then
+            seen[d] = true
+            local fn, ft = getLatestScreenshotFile(d)
+            if fn and (tonumber(ft) or 0) > bestTime then
+                bestTime = tonumber(ft) or 0
+                bestDir = d
+                latestName = fn
+            end
+        end
+    end
+
+    if not bestDir or not latestName then
+        tmtChatError = u8"Скриншот не найден в SAMP\\screens или Trinity GTA screens. Нажмите F8 в игре."
+        return
+    end
+    local fullPath = bestDir .. "\\" .. latestName
+    local okT, tex = pcall(imgui.CreateTextureFromFile, fullPath)
+    tmtChatPendingShot = {
+        path = fullPath,
+        name = latestName,
+        tex  = (okT and tex) or nil,
+    }
+    tmtChatError = nil
+end
+
+function uploadPendingScreenshotToChat(captionUtf8)
+    if tmtChatUploading or tmtChatSending or not tmtChatPendingShot then return end
+    local fullPath = tmtChatPendingShot.path
+    local latestName = tmtChatPendingShot.name or "screen.png"
+    local f = io.open(fullPath, "rb")
+    if not f then
+        tmtChatError = u8"Не удалось открыть файл скриншота."
+        return
+    end
+    local bytes = f:read("*a")
+    f:close()
+    if not bytes or #bytes < 100 then
+        tmtChatError = u8"Файл скриншота пустой."
+        return
+    end
+    if #bytes > 6 * 1024 * 1024 then
+        tmtChatError = u8"Скриншот слишком большой (>6 МБ)."
+        return
+    end
+
+    local okEff, effil = pcall(require, "effil")
+    if not okEff or not effil then
+        tmtChatError = u8"Модуль effil не найден."
+        return
+    end
+
+    tmtChatUploading = true
+    tmtChatError = nil
+    local cap = tostring(captionUtf8 or ""):gsub("^%s+", ""):gsub("%s+$", "")
+
+    tmtChatUploadThread = effil.thread(function(fileBytes, fileName, caption)
+        local okR, requests = pcall(require, "requests")
+        if not okR or not requests then return false, "no_requests", caption end
+        local boundary = "----TMTChatBoundary7MA4YWxkTrZu0gW"
+        local body = "--" .. boundary .. "\r\n"
+            .. 'Content-Disposition: form-data; name="reqtype"' .. "\r\n\r\n"
+            .. "fileupload\r\n"
+            .. "--" .. boundary .. "\r\n"
+            .. 'Content-Disposition: form-data; name="fileToUpload"; filename="' .. fileName .. '"' .. "\r\n"
+            .. "Content-Type: " .. (fileName:lower():match("%.bmp$") and "image/bmp" or (fileName:lower():match("%.jpe?g$") and "image/jpeg" or "image/png")) .. "\r\n\r\n"
+            .. fileBytes .. "\r\n"
+            .. "--" .. boundary .. "--\r\n"
+
+        local ok, res = pcall(requests.post, "https://catbox.moe/user/api.php", {
+            headers = {
+                ["Content-Type"] = "multipart/form-data; boundary=" .. boundary,
+                ["Content-Length"] = tostring(#body),
+            },
+            data = body,
+            timeout = 20
+        })
+        if not ok or not res then return false, "net_error", caption end
+        local txt = tostring(res.text or ""):gsub("%s+$", "")
+        if res.status_code == 200 and txt:match("^https?://") then
+            return true, txt, caption
+        end
+        return false, "upload_err_" .. tostring(res.status_code), caption
+    end)(bytes, latestName, cap)
+end
+
+function fetchTmtChat(force)
+    if tmtChatFetching then return end
+    local now = os.clock()
+    if not force and (now - tmtChatLastFetch) < 5.0 then return end
+
+    local okEff, effil = pcall(require, "effil")
+    if not okEff or not effil then
+        tmtChatError = u8"Модуль effil не найден в moonloader/lib."
+        return
+    end
+
+    tmtChatFetching = true
+    tmtChatLastFetch = now
+    local reqUrl = TMT_CHAT_URL .. "?select=id,nick,server,version,message,created_at&order=created_at.desc&limit=150"
+    local apiKey = TMT_CHAT_KEY
+
+    tmtChatFetchThread = effil.thread(function(url, key)
+        local okR, requests = pcall(require, "requests")
+        if not okR or not requests then return false, "no_requests" end
+        local ok, res = pcall(requests.get, url, {
+            headers = {
+                ["apikey"] = key,
+                ["Accept"] = "application/json"
+            },
+            timeout = 6
+        })
+        if not ok or not res then return false, "net_error" end
+        if res.status_code ~= 200 then
+            return false, "http_" .. tostring(res.status_code)
+        end
+        return true, tostring(res.text or "[]")
+    end)(reqUrl, apiKey)
+end
+
+function sendTmtChatMessage(rawUtf8, forceGlobal)
+    local msg = tostring(rawUtf8 or ""):gsub("^%s+", ""):gsub("%s+$", "")
+    if msg == "" or tmtChatSending then return end
+    local now = os.clock()
+    if (now - tmtChatLastSendTime) < 3.0 then
+        tmtChatError = u8"Подождите 3 секунды перед следующим сообщением."
+        return
+    end
+
+    local nick, srv = getLocalMapperIdentity()
+    local prefix = ""
+    if not forceGlobal and tmtChatActiveCh then
+        if tmtChatActiveCh.type == "group" then
+            prefix = "[CH:grp:" .. tostring(tmtChatActiveCh.id) .. "] "
+        elseif tmtChatActiveCh.type == "dm" then
+            prefix = "[CH:dm:" .. makeDmPairId(nick, tmtChatActiveCh.target) .. "] "
+        end
+    end
+
+    local finalMsg = prefix .. msg
+    if #finalMsg > 300 then finalMsg = finalMsg:sub(1, 300) end
+
+    local okEff, effil = pcall(require, "effil")
+    if not okEff or not effil then
+        tmtChatError = u8"Модуль effil не найден."
+        return
+    end
+    local okCj, cjson = pcall(require, "cjson")
+    if not okCj or not cjson then
+        tmtChatError = u8"Модуль cjson не найден."
+        return
+    end
+
+    local bodyJson = cjson.encode({
+        nick = nick,
+        server = srv,
+        version = "v" .. tostring(SCRIPT_VERSION or "8.5"),
+        message = finalMsg
+    })
+
+    tmtChatSending = true
+    tmtChatError = nil
+    tmtChatLastSendTime = now
+
+    tmtChatSendThread = effil.thread(function(url, key, payload)
+        local okR, requests = pcall(require, "requests")
+        if not okR or not requests then return false, "no_requests" end
+        local ok, res = pcall(requests.post, url, {
+            headers = {
+                ["apikey"] = key,
+                ["Content-Type"] = "application/json",
+                ["Prefer"] = "return=minimal"
+            },
+            data = payload,
+            timeout = 6
+        })
+        if not ok or not res then return false, "net_error" end
+        if res.status_code < 200 or res.status_code >= 300 then
+            return false, "http_" .. tostring(res.status_code) .. ": " .. tostring(res.text or "")
+        end
+        return true, "ok"
+    end)(TMT_CHAT_URL, TMT_CHAT_KEY, bodyJson)
+end
+
+function pollTmtChatAsync()
+    loadTmtChatPrefs()
+    local myNick = getLocalMapperIdentity()
+    if tmtChatFetchThread then
+        local st = tmtChatFetchThread:status()
+        if st == "completed" then
+            local ok, body = tmtChatFetchThread:get()
+            tmtChatFetchThread = nil
+            tmtChatFetching = false
+            if ok and body then
+                local okCj, cjson = pcall(require, "cjson")
+                if okCj and cjson then
+                    local okDec, list = pcall(cjson.decode, body)
+                    if okDec and type(list) == "table" then
+                        local ordered = {}
+                        local prevMaxId = tmtChatLastId
+                        local maxId = prevMaxId
+                        local newCnt = 0
+                        local prefsChanged = false
+                        for i = #list, 1, -1 do
+                            local item = list[i]
+                            ordered[#ordered + 1] = item
+                            local idn = tonumber(item.id) or 0
+                            local itemNick = tostring(item.nick or "Mapper")
+                            local chType, chId, dmA, dmB, cleanTxt = parseChannelMessage(item.message)
+                            local isMuted = (tmtChatPrefs.muted[itemNick] == true)
+
+                            -- Сохранение информации о пользователе скрипта
+                            if itemNick ~= "" then
+                                tmtChatKnownUsers[itemNick] = {
+                                    nick = itemNick,
+                                    server = tostring(item.server or ""),
+                                    version = tostring(item.version or ""),
+                                    lastSeen = formatChatTimestamp(item.created_at)
+                                }
+                            end
+
+                            -- Автодобавление участников в контакты
+                            if itemNick ~= myNick and not tmtChatPrefs.contacts[itemNick] and chType == "global" then
+                                tmtChatPrefs.contacts[itemNick] = true
+                                prefsChanged = true
+                            elseif chType == "dm" and (dmA == myNick or dmB == myNick) then
+                                local peer = (dmA == myNick) and dmB or dmA
+                                if peer and peer ~= myNick and not tmtChatPrefs.contacts[peer] then
+                                    tmtChatPrefs.contacts[peer] = true
+                                    prefsChanged = true
+                                end
+                            end
+
+                            if idn > prevMaxId and prevMaxId > 0 and not isMuted then
+                                local isForMe = (chType == "global")
+                                if chType == "group" then
+                                    for _, g in ipairs(tmtChatPrefs.groups) do
+                                        if g.id == chId then isForMe = true; break end
+                                    end
+                                elseif chType == "dm" then
+                                    isForMe = (dmA == myNick or dmB == myNick)
+                                end
+
+                                if isForMe then
+                                    local chKey = (chType == "dm") and ("dm:" .. chId) or chId
+                                    if not (activeTab == 20 and tmtChatActiveCh and ((tmtChatActiveCh.type == "global" and chType == "global") or (tmtChatActiveCh.type == "group" and tmtChatActiveCh.id == chId) or (tmtChatActiveCh.type == "dm" and makeDmPairId(myNick, tmtChatActiveCh.target) == chId))) then
+                                        tmtChatUnreadMap[chKey] = (tmtChatUnreadMap[chKey] or 0) + 1
+                                        newCnt = newCnt + 1
+                                    end
+
+                                    if chatToSampEnabled then
+                                        local dNick = safeDecodeU8(itemNick)
+                                        local dMsg = cleanTxt:find("%[IMG:https?://") and "[Скриншот] " .. safeDecodeU8(cleanTxt:gsub("%[IMG:https?://[^%]]+%]", ""):gsub("^%s+", "")) or safeDecodeU8(cleanTxt)
+                                        if chType == "global" then
+                                            pcall(sampAddChatMessage, string.format("{FF9326}[Мапперский Чат] {FFFFFF}%s: {E5E7EB}%s", dNick, dMsg), -1)
+                                        elseif chType == "dm" and itemNick ~= myNick then
+                                            pcall(sampAddChatMessage, string.format("{38BDF8}[ЛС Маппер] {FFFFFF}%s: {E5E7EB}%s", dNick, dMsg), -1)
+                                        end
+                                    end
+                                end
+                            end
+                            if idn > maxId then maxId = idn end
+                        end
+                        if prefsChanged then saveTmtChatPrefs() end
+                        if #ordered > #tmtChatMessages and prevMaxId > 0 then
+                            tmtChatScrollBottom = true
+                        elseif #tmtChatMessages == 0 and #ordered > 0 then
+                            tmtChatScrollBottom = true
+                        end
+                        tmtChatMessages = ordered
+                        tmtChatLastId = maxId
+                        if activeTab == 20 then
+                            tmtChatUnread = 0
+                        elseif newCnt > 0 then
+                            tmtChatUnread = math.min(99, tmtChatUnread + newCnt)
+                        end
+                        tmtChatError = nil
+                    end
+                end
+            else
+                tmtChatError = u8("Ошибка загрузки чата: ") .. tostring(body or "unknown")
+            end
+        elseif st == "failed" or st == "canceled" then
+            tmtChatFetchThread = nil
+            tmtChatFetching = false
+            tmtChatError = u8"Сбой фонового потока загрузки чата."
+        end
+    end
+
+    if tmtChatSendThread then
+        local st = tmtChatSendThread:status()
+        if st == "completed" then
+            local ok, msgRes = tmtChatSendThread:get()
+            tmtChatSendThread = nil
+            tmtChatSending = false
+            if ok then
+                imgui.StrCopy(tmtChatInputBuf, "")
+                tmtChatScrollBottom = true
+                fetchTmtChat(true)
+            else
+                tmtChatError = u8("Не удалось отправить: ") .. tostring(msgRes or "unknown")
+            end
+        elseif st == "failed" or st == "canceled" then
+            tmtChatSendThread = nil
+            tmtChatSending = false
+            tmtChatError = u8"Сбой отправки сообщения."
+        end
+    end
+
+    if tmtChatUploadThread then
+        local st = tmtChatUploadThread:status()
+        if st == "completed" then
+            local ok, imgUrl, cap = tmtChatUploadThread:get()
+            tmtChatUploadThread = nil
+            tmtChatUploading = false
+            if ok and imgUrl then
+                tmtChatPendingShot = nil
+                local combined = (cap and cap ~= "") and (cap .. " [IMG:" .. imgUrl .. "]") or ("[IMG:" .. imgUrl .. "]")
+                tmtChatLastSendTime = 0
+                sendTmtChatMessage(combined)
+            else
+                tmtChatError = u8("Не удалось загрузить скриншот: ") .. tostring(imgUrl or "err")
+            end
+        elseif st == "failed" or st == "canceled" then
+            tmtChatUploadThread = nil
+            tmtChatUploading = false
+            tmtChatError = u8"Сбой загрузки скриншота."
+        end
+    end
+
+    if tmtChatDelThread then
+        local st = tmtChatDelThread:status()
+        if st == "completed" or st == "failed" or st == "canceled" then
+            tmtChatDelThread = nil
+        end
+    end
+
+    local interval = (activeTab == 20) and 6.0 or (chatToSampEnabled and 8.0 or 20.0)
+    if (winOpen[0] or chatToSampEnabled) and not tmtChatFetching and (os.clock() - tmtChatLastFetch) >= interval then
+        fetchTmtChat(false)
+    end
+end
+
+function renderTabChat()
+    loadTmtChatPrefs()
+    if not tmtChatUploading and (isKeyDown(0x11) or isKeyDown(0xA2) or isKeyDown(0xA3)) and isKeyJustPressed(0x56) then
+        pasteClipboardImageToChat()
+    end
+    tmtChatUnread = 0
+    if not tmtChatFetching and #tmtChatMessages == 0 and (os.clock() - tmtChatLastFetch) > 2.0 then
+        fetchTmtChat(true)
+    end
+
+    local ac = accentColor()
+    local acU32 = imgui.GetColorU32Vec4(imgui.ImVec4(ac.x, ac.y, ac.z, 1.0))
+    local tTheme = THEMES and THEMES[currentTheme]
+    local cardBg = (tTheme and tTheme.ChildBg) or imgui.ImVec4(0.11, 0.11, 0.14, 1.0)
+    local isLt = isLightTheme()
+    local myNick = getLocalMapperIdentity()
+    local totalW = imgui.GetContentRegionAvail().x
+    local chSideW = 195
+    local rightW = 220
+    local centerW = math.max(300, totalW - chSideW - rightW - 20)
+
+    -- Сброс непрочитанных для текущего открытого канала
+    if tmtChatActiveCh.type == "global" then
+        tmtChatUnreadMap["global"] = 0
+    elseif tmtChatActiveCh.type == "group" then
+        tmtChatUnreadMap[tmtChatActiveCh.id] = 0
+    elseif tmtChatActiveCh.type == "dm" then
+        tmtChatUnreadMap["dm:" .. makeDmPairId(myNick, tmtChatActiveCh.target)] = 0
+    end
+
+    -- 1. ЛЕВАЯ ПАНЕЛЬ КАНАЛОВ: ОБЩИЙ ЧАТ, + СОЗДАТЬ ГРУППУ, ГРУППЫ, КОНТАКТЫ
+    imgui.PushStyleColor(imgui.Col.ChildBg, imgui.ImVec4(cardBg.x * 0.94, cardBg.y * 0.94, cardBg.z * 0.94, 0.96))
+    imgui.BeginChild("##tmt_chat_channels", imgui.ImVec2(chSideW, 0), true)
+        local chInW = imgui.GetContentRegionAvail().x
+        imgui.TextColored(ac, fa.ICON_COMMENTS .. u8"  КАНАЛЫ")
+        imgui.Separator(); imgui.Spacing()
+
+        -- Общий чат
+        local isGlob = (tmtChatActiveCh.type == "global")
+        local gUnr = tmtChatUnreadMap["global"] or 0
+        local gLbl = fa.ICON_GLOBE .. u8"  Общий чат" .. (gUnr > 0 and (" (" .. tostring(gUnr) .. ")") or "")
+        imgui.PushStyleColor(imgui.Col.Button, isGlob and ac or (tTheme and tTheme.Button or imgui.ImVec4(0.18,0.18,0.22,1)))
+        if imgui.Button(gLbl .. "##ch_global", imgui.ImVec2(chInW, 28)) then
+            tmtChatActiveCh = { type = "global", id = "global", name = "Общий чат" }
+            tmtChatScrollBottom = true
+        end
+        imgui.PopStyleColor()
+
+        imgui.Spacing()
+        if imgui.Button(fa.ICON_PLUS .. u8"  Создать группу##ch_new_grp", imgui.ImVec2(chInW, 26)) then
+            tmtChatShowGrpModal = not tmtChatShowGrpModal
+        end
+
+        if tmtChatShowGrpModal then
+            imgui.Spacing()
+            imgui.PushStyleColor(imgui.Col.ChildBg, imgui.ImVec4(cardBg.x * 0.85, cardBg.y * 0.85, cardBg.z * 0.85, 1.0))
+            imgui.BeginChild("##ch_grp_creator", imgui.ImVec2(chInW, 114), true, imgui.WindowFlags.NoScrollbar)
+                local gwIn = imgui.GetContentRegionAvail().x
+                imgui.PushItemWidth(gwIn)
+                imgui.InputTextWithHint("##g_nm", u8"Название группы...", tmtChatGrpNameBuf, 41)
+                imgui.InputTextWithHint("##g_cd", u8"Пароль (пусто = авто)...", tmtChatGrpCodeBuf, 25)
+                imgui.PopItemWidth()
+                if imgui.Button(fa.ICON_CHECK .. u8" Создать / Войти##g_ok", imgui.ImVec2(gwIn, 22)) then
+                    local gName = ffi.string(tmtChatGrpNameBuf):gsub("^%s+", ""):gsub("%s+$", "")
+                    local gCode = ffi.string(tmtChatGrpCodeBuf):gsub("[^%w_%-]", "")
+                    if gCode == "" then gCode = "g" .. tostring(math.random(1000, 9999)) end
+                    if gName == "" then gName = u8"Группа #" .. gCode end
+                    local exists = false
+                    for _, g in ipairs(tmtChatPrefs.groups) do
+                        if g.id == gCode then exists = true; break end
+                    end
+                    if not exists then
+                        table.insert(tmtChatPrefs.groups, { id = gCode, name = gName })
+                        saveTmtChatPrefs()
+                    end
+                    tmtChatActiveCh = { type = "group", id = gCode, name = gName }
+                    tmtChatShowGrpModal = false
+                    imgui.StrCopy(tmtChatGrpNameBuf, "")
+                    imgui.StrCopy(tmtChatGrpCodeBuf, "")
+                    showToastQuick("Группы", "Открыта группа: " .. safeDecodeU8(gName) .. " (пароль: " .. gCode .. ")")
+                end
+                if imgui.Button(u8"Отмена##g_cancel", imgui.ImVec2(gwIn, 20)) then
+                    tmtChatShowGrpModal = false
+                end
+            imgui.EndChild()
+            imgui.PopStyleColor()
+        end
+
+        imgui.Spacing(); imgui.Separator(); imgui.Spacing()
+        imgui.TextDisabled(fa.ICON_USERS .. u8"  ГРУППЫ (" .. tostring(#tmtChatPrefs.groups) .. ")")
+        if #tmtChatPrefs.groups == 0 then
+            imgui.TextDisabled(u8"Нет групп")
+        else
+            for gi, g in ipairs(tmtChatPrefs.groups) do
+                local isSelG = (tmtChatActiveCh.type == "group" and tmtChatActiveCh.id == g.id)
+                local unrG = tmtChatUnreadMap[g.id] or 0
+                local lblG = fa.ICON_HASHTAG .. " " .. tostring(g.name) .. (unrG > 0 and (" (" .. tostring(unrG) .. ")") or "")
+                imgui.PushStyleColor(imgui.Col.Button, isSelG and ac or (tTheme and tTheme.Button or imgui.ImVec4(0.18,0.18,0.22,0.75)))
+                if imgui.Button(lblG .. "##grp_btn_" .. gi, imgui.ImVec2(chInW, 24)) then
+                    tmtChatActiveCh = { type = "group", id = g.id, name = g.name }
+                    tmtChatScrollBottom = true
+                end
+                imgui.PopStyleColor()
+                if imgui.IsItemHovered() then
+                    imgui.SetTooltip(u8"Пароль группы: " .. tostring(g.id) .. u8"\nПКМ — меню группы")
+                end
+                if imgui.BeginPopupContextItem("grp_ctx_" .. gi) then
+                    if imgui.MenuItemBool(fa.ICON_FILES_O .. u8"  Копировать пароль: " .. tostring(g.id)) then
+                        setClipboardText(tostring(g.id))
+                        showToastQuick("Группы", "Пароль скопирован: " .. tostring(g.id))
+                    end
+                    if imgui.MenuItemBool(fa.ICON_TRASH .. u8"  Покинуть группу") then
+                        if isSelG then tmtChatActiveCh = { type = "global", id = "global", name = "Общий чат" } end
+                        table.remove(tmtChatPrefs.groups, gi)
+                        saveTmtChatPrefs()
+                    end
+                    imgui.EndPopup()
+                end
+            end
+        end
+
+        imgui.Spacing(); imgui.Separator(); imgui.Spacing()
+        imgui.TextDisabled(fa.ICON_ADDRESS_BOOK .. u8"  КОНТАКТЫ (ЛС)")
+        if imgui.Button(fa.ICON_USERS .. u8"  Все пользователи##ch_all_users", imgui.ImVec2(chInW, 24)) then
+            tmtChatUsersPopup = true
+            imgui.StrCopy(tmtChatUserFilterBuf, "")
+        end
+        imgui.PushItemWidth(chInW - 28)
+        imgui.InputTextWithHint("##dm_add_nick", u8"Ник для ЛС...", tmtChatContactBuf, 33)
+        imgui.PopItemWidth()
+        imgui.SameLine(0, 4)
+        if imgui.Button("+##dm_add_btn", imgui.ImVec2(24, 20)) then
+            local cn = ffi.string(tmtChatContactBuf):gsub("^%s+", ""):gsub("%s+$", "")
+            if cn ~= "" and cn ~= myNick then
+                tmtChatPrefs.contacts[cn] = true
+                saveTmtChatPrefs()
+                tmtChatActiveCh = { type = "dm", id = makeDmPairId(myNick, cn), target = cn, name = cn }
+                imgui.StrCopy(tmtChatContactBuf, "")
+            end
+        end
+
+        local contactList = {}
+        for cn, v in pairs(tmtChatPrefs.contacts) do
+            if v and cn ~= myNick then contactList[#contactList + 1] = cn end
+        end
+        table.sort(contactList)
+        for ci, cn in ipairs(contactList) do
+            local dmKey = "dm:" .. makeDmPairId(myNick, cn)
+            local isSelC = (tmtChatActiveCh.type == "dm" and tmtChatActiveCh.target == cn)
+            local unrC = tmtChatUnreadMap[dmKey] or 0
+            local lblC = fa.ICON_USER .. " " .. cn .. (unrC > 0 and (" (" .. tostring(unrC) .. ")") or "")
+            imgui.PushStyleColor(imgui.Col.Button, isSelC and ac or (tTheme and tTheme.Button or imgui.ImVec4(0.18,0.18,0.22,0.75)))
+            if imgui.Button(lblC .. "##dm_btn_" .. ci, imgui.ImVec2(chInW, 24)) then
+                tmtChatActiveCh = { type = "dm", id = makeDmPairId(myNick, cn), target = cn, name = cn }
+                tmtChatScrollBottom = true
+            end
+            imgui.PopStyleColor()
+        end
+    imgui.EndChild()
+    imgui.PopStyleColor()
+
+    -- 2. ЦЕНТРАЛЬНАЯ КОЛОНКА: ШАПКА + ЛЕНТА СООБЩЕНИЙ + ВВОД
+    imgui.SameLine(0, 10)
+    imgui.BeginChild("##tmt_chat_left_col", imgui.ImVec2(centerW, 0), false, imgui.WindowFlags.NoScrollbar + imgui.WindowFlags.NoScrollWithMouse)
+        imgui.AlignTextToFramePadding()
+        local chTitle = (tmtChatActiveCh.type == "global") and u8"ОБЩИЙ ЧАТ" or ((tmtChatActiveCh.type == "group") and (u8"ГРУППА: " .. tostring(tmtChatActiveCh.name)) or (u8"ЛИЧКА: " .. tostring(tmtChatActiveCh.target)))
+        imgui.TextColored(ac, fa.ICON_COMMENTS .. "  " .. chTitle)
+        if tmtChatActiveCh.type == "group" then
+            imgui.SameLine(0, 8)
+            if imgui.SmallButton(fa.ICON_KEY .. u8" Пароль: " .. tostring(tmtChatActiveCh.id)) then
+                setClipboardText(tostring(tmtChatActiveCh.id))
+                showToastQuick("Группы", "Пароль группы скопирован")
+            end
+        end
+
+        imgui.SameLine(0, 10)
+        local isAll = (tmtChatViewMode == "all")
+        imgui.PushStyleColor(imgui.Col.Button, isAll and ac or (tTheme and tTheme.Button or imgui.ImVec4(0.18,0.18,0.22,1)))
+        if imgui.SmallButton(u8"Все##chat_mode_all") then tmtChatViewMode = "all" end
+        imgui.PopStyleColor()
+        imgui.SameLine(0, 4)
+        imgui.PushStyleColor(imgui.Col.Button, (not isAll) and ac or (tTheme and tTheme.Button or imgui.ImVec4(0.18,0.18,0.22,1)))
+        if imgui.SmallButton(fa.ICON_BOOKMARK .. u8" Сохр. (" .. tostring(#tmtChatPrefs.saved) .. ")##chat_mode_saved") then tmtChatViewMode = "saved" end
+        imgui.PopStyleColor()
+
+        imgui.SameLine(math.max(240, centerW - 165))
+        if tmtChatUploading then
+            imgui.TextColored(ac, fa.ICON_SPINNER .. u8" Загр...")
+        elseif tmtChatFetching then
+            imgui.TextColored(ac, fa.ICON_REFRESH .. u8" Обн...")
+        else
+            imgui.TextColored(imgui.ImVec4(0.25, 0.85, 0.45, 1.0), fa.ICON_CIRCLE .. u8" Онлайн")
+        end
+        imgui.SameLine(math.max(310, centerW - 86))
+        if imgui.Button(fa.ICON_REFRESH .. u8" Обн.##chat_ref", imgui.ImVec2(84, 22)) then
+            fetchTmtChat(true)
+        end
+
+        if tmtChatError then
+            imgui.TextColored(imgui.ImVec4(0.95, 0.35, 0.35, 1.0), fa.ICON_EXCLAMATION_TRIANGLE .. "  " .. tostring(tmtChatError))
+        end
+
+        imgui.Separator(); imgui.Spacing()
+
+        local searchQ = ffi.string(tmtChatSearchBuf):lower()
+        local srcList = (tmtChatViewMode == "saved") and tmtChatPrefs.saved or tmtChatMessages
+
+        imgui.PushStyleColor(imgui.Col.ChildBg, imgui.ImVec4(cardBg.x * 0.92, cardBg.y * 0.92, cardBg.z * 0.92, 0.95))
+        local bottomReserve = tmtChatPendingShot and -112 or -40
+        imgui.BeginChild("##tmt_chat_scroll", imgui.ImVec2(0, bottomReserve), true)
+            local cw = imgui.GetContentRegionAvail().x
+            local shownAny = false
+
+            for idx, m in ipairs(srcList) do
+                local mId   = tostring(m.id or idx)
+                local mNick = tostring(m.nick or "Mapper")
+                local mSrv  = tostring(m.server or "")
+                local mVer  = tostring(m.version or "")
+                local mTime = formatChatTimestamp(m.created_at)
+                local chType, chId, dmA, dmB, cleanRaw = parseChannelMessage(m.message)
+
+                local matchChannel = true
+                if tmtChatViewMode == "all" then
+                    if tmtChatActiveCh.type == "global" then
+                        matchChannel = (chType == "global")
+                    elseif tmtChatActiveCh.type == "group" then
+                        matchChannel = (chType == "group" and chId == tmtChatActiveCh.id)
+                    elseif tmtChatActiveCh.type == "dm" then
+                        matchChannel = (chType == "dm" and chId == makeDmPairId(myNick, tmtChatActiveCh.target))
+                    end
+                end
+
+                local isMuted = (tmtChatViewMode == "all" and tmtChatPrefs.muted[mNick] == true)
+                local matchSearch = (searchQ == "") or mNick:lower():find(searchQ, 1, true) or cleanRaw:lower():find(searchQ, 1, true)
+
+                if matchChannel and not isMuted and matchSearch then
+                    shownAny = true
+                    local isMe = (mNick == myNick)
+                    local isSaved = isChatMsgSaved(m.id)
+                    local imgUrl = cleanRaw:match("%[IMG:(https?://[^%]]+)%]")
+                    local invCode, invName = cleanRaw:match("%[INVITE:([^|%]]+)|([^%]]+)%]")
+                    local mTxt = cleanRaw:gsub("%[IMG:https?://[^%]]+%]", ""):gsub("%[INVITE:[^%]]+%]", ""):gsub("^%s+", ""):gsub("%s+$", "")
+
+                    local charApprox = math.max(1, math.floor(#mTxt * 0.68))
+                    local estLines = (mTxt == "") and 0 or math.max(1, math.ceil(charApprox / math.max(22, math.floor((cw - 92) / 7.0))))
+                    local imgBlockH = imgUrl and 138 or 0
+                    local invBlockH = invCode and 28 or 0
+                    local cardH = math.max(48, 36 + estLines * 17 + imgBlockH + invBlockH)
+
+                    imgui.PushStyleVarVec2(imgui.StyleVar.WindowPadding, imgui.ImVec2(10, 8))
+                    imgui.PushStyleColor(imgui.Col.ChildBg, isMe and imgui.ImVec4(ac.x, ac.y, ac.z, isLt and 0.13 or 0.15) or imgui.ImVec4(cardBg.x, cardBg.y, cardBg.z, 1.0))
+                    imgui.PushStyleColor(imgui.Col.Border, isMe and imgui.ImVec4(ac.x, ac.y, ac.z, 0.45) or (isLt and imgui.ImVec4(0, 0, 0, 0.12) or imgui.ImVec4(1, 1, 1, 0.08)))
+                    imgui.BeginChild("##cmsg_" .. mId .. "_" .. idx, imgui.ImVec2(cw - 4, cardH), true, imgui.WindowFlags.NoScrollbar + imgui.WindowFlags.NoScrollWithMouse)
+                        local cDl = imgui.GetWindowDrawList()
+                        local winPos = imgui.GetWindowPos()
+                        local winW = imgui.GetWindowWidth()
+                        local cp = imgui.GetCursorScreenPos()
+
+                        local avSz = 30
+                        local avCol = isMe and imgui.GetColorU32Vec4(imgui.ImVec4(ac.x, ac.y, ac.z, 0.25)) or (isLt and 0x12000000 or 0x16FFFFFF)
+                        local avBd  = isMe and acU32 or (isLt and 0x24000000 or 0x26FFFFFF)
+                        cDl:AddCircleFilled(imgui.ImVec2(cp.x + avSz * 0.5, cp.y + avSz * 0.5 + 2), avSz * 0.5, avCol)
+                        cDl:AddCircle(imgui.ImVec2(cp.x + avSz * 0.5, cp.y + avSz * 0.5 + 2), avSz * 0.5, avBd)
+                        local uIc = fa.ICON_USER_CIRCLE or fa.ICON_USER
+                        local uSz = imgui.CalcTextSize(uIc)
+                        cDl:AddText(imgui.ImVec2(cp.x + (avSz - uSz.x) * 0.5, cp.y + 2 + (avSz - uSz.y) * 0.5), isMe and acU32 or themeTextU32(0.85), uIc)
+
+                        if mTime ~= "" then
+                            local tSz = imgui.CalcTextSize(mTime)
+                            cDl:AddText(imgui.ImVec2(winPos.x + winW - tSz.x - 12, cp.y), themeTextU32(0.48), mTime)
+                        end
+
+                        imgui.SetCursorPosX(48)
+                        imgui.BeginGroup()
+                            imgui.TextColored(isMe and ac or themeTextVec4(0.95), mNick)
+                            if mVer ~= "" then
+                                imgui.SameLine(0, 6)
+                                imgui.TextDisabled("[" .. mVer .. "]")
+                            end
+                            if mSrv ~= "" then
+                                imgui.SameLine(0, 6)
+                                imgui.TextDisabled("• " .. mSrv)
+                            end
+
+                            if mTxt ~= "" then
+                                imgui.PushTextWrapPos(winW - 14)
+                                imgui.TextColored(themeTextVec4(0.92), mTxt)
+                                imgui.PopTextWrapPos()
+                            end
+
+                            if imgUrl then
+                                if isChatMsgOlderThanHours(m.created_at, 12) then
+                                    imgui.TextDisabled(fa.ICON_CLOCK_O .. u8" Скриншот удалён (прошло > 12 ч.)")
+                                else
+                                    local itex = getChatImgTex(imgUrl)
+                                    if itex then
+                                        imgui.Image(itex, imgui.ImVec2(220, 124))
+                                        if imgui.IsItemClicked(0) then tmtChatZoomUrl = imgUrl end
+                                        if imgui.IsItemHovered() then imgui.SetTooltip(u8"ЛКМ — увеличить | ПКМ — меню сообщения") end
+                                    else
+                                        imgui.TextDisabled(fa.ICON_PICTURE_O .. u8" Загрузка скриншота...")
+                                    end
+                                end
+                            end
+                            if invCode then
+                                if imgui.SmallButton(fa.ICON_SIGN_IN .. u8" Войти в группу «" .. tostring(invName) .. u8"»##inv_" .. mId .. "_" .. idx) then
+                                    local ex = false
+                                    for _, g in ipairs(tmtChatPrefs.groups) do
+                                        if g.id == invCode then ex = true; break end
+                                    end
+                                    if not ex then
+                                        table.insert(tmtChatPrefs.groups, { id = invCode, name = invName })
+                                        saveTmtChatPrefs()
+                                    end
+                                    tmtChatActiveCh = { type = "group", id = invCode, name = invName }
+                                    tmtChatScrollBottom = true
+                                    showToastQuick("Группы", "Вы вошли в группу: " .. safeDecodeU8(invName))
+                                end
+                            end
+                        imgui.EndGroup()
+                    imgui.EndChild()
+                    imgui.PopStyleColor(2)
+                    imgui.PopStyleVar()
+
+                    local popupId = "cmsg_ctx_" .. mId .. "_" .. idx
+                    if imgui.IsItemHovered() and imgui.IsMouseClicked(1) then
+                        imgui.OpenPopup(popupId)
+                    end
+                    if imgui.BeginPopup(popupId) then
+                        if not isMe then
+                            if imgui.MenuItemBool(fa.ICON_ENVELOPE .. u8"  Написать в ЛС: " .. mNick) then
+                                tmtChatPrefs.contacts[mNick] = true
+                                saveTmtChatPrefs()
+                                tmtChatActiveCh = { type = "dm", id = makeDmPairId(myNick, mNick), target = mNick, name = mNick }
+                            end
+                            if imgui.BeginMenu(fa.ICON_USERS .. u8"  Пригласить в группу") then
+                                for gi, g in ipairs(tmtChatPrefs.groups) do
+                                    if imgui.MenuItemBool(fa.ICON_HASHTAG .. "  " .. tostring(g.name) .. "##invg_" .. gi) then
+                                        tmtChatPrefs.contacts[mNick] = true
+                                        saveTmtChatPrefs()
+                                        tmtChatActiveCh = { type = "dm", id = makeDmPairId(myNick, mNick), target = mNick, name = mNick }
+                                        tmtChatLastSendTime = 0
+                                        sendTmtChatMessage(u8"Приглашаю в группу «" .. tostring(g.name) .. u8"» (пароль: " .. tostring(g.id) .. ") [INVITE:" .. tostring(g.id) .. "|" .. tostring(g.name) .. "]")
+                                        showToastQuick("Группы", "Приглашение отправлено " .. safeDecodeU8(mNick))
+                                    end
+                                end
+                                if #tmtChatPrefs.groups > 0 then imgui.Separator() end
+                                if imgui.MenuItemBool(fa.ICON_PLUS .. u8"  Создать группу с " .. mNick) then
+                                    local gCode = "g" .. tostring(math.random(1000, 9999))
+                                    local gName = myNick .. " + " .. mNick
+                                    if #gName > 36 then gName = gName:sub(1, 36) end
+                                    table.insert(tmtChatPrefs.groups, { id = gCode, name = gName })
+                                    tmtChatPrefs.contacts[mNick] = true
+                                    saveTmtChatPrefs()
+                                    tmtChatActiveCh = { type = "dm", id = makeDmPairId(myNick, mNick), target = mNick, name = mNick }
+                                    tmtChatLastSendTime = 0
+                                    sendTmtChatMessage(u8"Создал группу «" .. gName .. u8"» (пароль: " .. gCode .. ") [INVITE:" .. gCode .. "|" .. gName .. "]")
+                                    showToastQuick("Группы", "Группа создана и приглашение отправлено!")
+                                end
+                                imgui.EndMenu()
+                            end
+                            imgui.Separator()
+                        end
+                        if imgui.MenuItemBool(fa.ICON_FILES_O .. u8"  Копировать сообщение") then
+                            setClipboardText(safeDecodeU8(mTxt ~= "" and mTxt or (imgUrl or "")))
+                            showToastQuick("Чат", "Сообщение скопировано")
+                        end
+                        if imgui.MenuItemBool((isSaved and fa.ICON_BOOKMARK or (fa.ICON_BOOKMARK_O or fa.ICON_STAR)) .. (isSaved and u8"  Убрать из закладок" or u8"  Сохранить в закладки")) then
+                            local added = toggleSaveChatMsg(m)
+                            showToastQuick("Чат", added and "Сохранено в закладки" or "Удалено из закладок")
+                        end
+                        if tmtChatViewMode == "all" then
+                            imgui.Separator()
+                            if isMe then
+                                imgui.PushStyleColor(imgui.Col.Text, imgui.ImVec4(0.95, 0.38, 0.38, 1.0))
+                                if imgui.MenuItemBool(fa.ICON_TRASH .. u8"  Удалить сообщение") then
+                                    deleteTmtChatMessage(m.id)
+                                    showToastQuick("Чат", "Сообщение удалено")
+                                end
+                                imgui.PopStyleColor()
+                            else
+                                imgui.PushStyleColor(imgui.Col.Text, imgui.ImVec4(0.95, 0.65, 0.25, 1.0))
+                                if imgui.MenuItemBool(fa.ICON_VOLUME_OFF .. u8"  Замутить " .. mNick) then
+                                    tmtChatPrefs.muted[mNick] = true
+                                    saveTmtChatPrefs()
+                                    showToastQuick("Чат", "Пользователь замучен: " .. safeDecodeU8(mNick))
+                                end
+                                imgui.PopStyleColor()
+                            end
+                        end
+                        imgui.EndPopup()
+                    end
+                    imgui.Spacing()
+                end
+            end
+
+            if not shownAny then
+                imgui.Dummy(imgui.ImVec2(0, 40))
+                local emptyTxt = (tmtChatViewMode == "saved") and u8"Нет сохранённых сообщений." or (tmtChatFetching and u8"Загрузка сообщений..." or u8"В этом канале пока пусто. Напишите первым!")
+                local esz = imgui.CalcTextSize(emptyTxt)
+                imgui.SetCursorPosX(math.max(10, (cw - esz.x) * 0.5))
+                imgui.TextDisabled(emptyTxt)
+            elseif tmtChatScrollBottom and tmtChatViewMode == "all" then
+                imgui.SetScrollHereY(1.0)
+                tmtChatScrollBottom = false
+            end
+        imgui.EndChild()
+        imgui.PopStyleColor()
+
+        if tmtChatPendingShot then
+            imgui.Spacing()
+            imgui.PushStyleVarVec2(imgui.StyleVar.WindowPadding, imgui.ImVec2(8, 6))
+            imgui.PushStyleColor(imgui.Col.ChildBg, imgui.ImVec4(cardBg.x * 0.88, cardBg.y * 0.88, cardBg.z * 0.88, 1.0))
+            imgui.BeginChild("##tmt_chat_shot_prev", imgui.ImVec2(centerW, 66), true, imgui.WindowFlags.NoScrollbar + imgui.WindowFlags.NoScrollWithMouse)
+                if tmtChatPendingShot.tex then
+                    imgui.Image(tmtChatPendingShot.tex, imgui.ImVec2(94, 52))
+                else
+                    imgui.Button(fa.ICON_PICTURE_O .. "##shot_ph", imgui.ImVec2(94, 52))
+                end
+                imgui.SameLine(0, 10)
+                imgui.BeginGroup()
+                    imgui.TextColored(ac, fa.ICON_CAMERA .. u8"  Прикреплён скриншот: " .. safeU8(tmtChatPendingShot.name or "screen.png"))
+                    imgui.TextDisabled(u8"Допишите подпись ниже или нажмите «Отправить»")
+                imgui.EndGroup()
+                imgui.SameLine(math.max(240, centerW - 102))
+                imgui.PushStyleColor(imgui.Col.Button, imgui.ImVec4(0.76, 0.22, 0.25, 0.92))
+                imgui.PushStyleColor(imgui.Col.ButtonHovered, imgui.ImVec4(0.86, 0.28, 0.31, 1.00))
+                imgui.PushStyleColor(imgui.Col.Text, imgui.ImVec4(1, 1, 1, 1))
+                if imgui.Button(fa.ICON_TRASH .. u8" Удалить##shot_del", imgui.ImVec2(92, 26)) then
+                    tmtChatPendingShot = nil
+                end
+                imgui.PopStyleColor(3)
+            imgui.EndChild()
+            imgui.PopStyleColor()
+            imgui.PopStyleVar()
+        end
+
+        imgui.Spacing()
+        if imgui.Button((tmtChatUploading and fa.ICON_SPINNER or fa.ICON_CAMERA) .. u8" Скрин##chat_scr", imgui.ImVec2(76, 24)) and not tmtChatUploading then
+            prepareLatestScreenshotPreview()
+        end
+        if imgui.IsItemHovered() then
+            imgui.SetTooltip(u8"Прикрепить последний скриншот (F8) или нажмите Ctrl+V для вставки картинки из буфера")
+        end
+        imgui.SameLine(0, 6)
+        local inputW = math.max(100, centerW - 76 - 108 - 14)
+        imgui.PushItemWidth(inputW)
+        local enterPressed = imgui.InputTextWithHint("##tmt_chat_input", tmtChatPendingShot and u8"Подпись к скриншоту (необязательно)..." or u8"Написать сообщение...", tmtChatInputBuf, 260, imgui.InputTextFlags.EnterReturnsTrue)
+        imgui.PopItemWidth()
+        imgui.SameLine(0, 6)
+        local sendLbl = (tmtChatUploading or tmtChatSending) and (fa.ICON_SPINNER .. u8" Ждите...") or (fa.ICON_PAPER_PLANE .. u8" Отправить")
+        local sendClicked = imgui.Button(sendLbl .. "##chat_send", imgui.ImVec2(104, 24))
+        if (enterPressed or sendClicked) and not tmtChatSending and not tmtChatUploading then
+            if tmtChatPendingShot then
+                uploadPendingScreenshotToChat(ffi.string(tmtChatInputBuf))
+            else
+                sendTmtChatMessage(ffi.string(tmtChatInputBuf))
+            end
+        end
+    imgui.EndChild()
+
+    -- 3. ПРАВАЯ БОКОВАЯ ПАНЕЛЬ (ПРОФИЛЬ, ПОИСК, МУТЫ, СКРЫТЫЕ)
+    imgui.SameLine(0, 10)
+    imgui.PushStyleColor(imgui.Col.ChildBg, imgui.ImVec4(cardBg.x * 0.94, cardBg.y * 0.94, cardBg.z * 0.94, 0.96))
+    imgui.BeginChild("##tmt_chat_sidebar", imgui.ImVec2(rightW, 0), true)
+        local swIn = imgui.GetContentRegionAvail().x
+
+        imgui.TextColored(ac, fa.ICON_USER .. u8"  ПРОФИЛЬ")
+        imgui.Separator(); imgui.Spacing()
+        imgui.TextDisabled(u8"Ник: " .. myNick)
+        imgui.PushItemWidth(swIn)
+        imgui.InputTextWithHint("##chat_nick_inp", u8"Свой никнейм...", tmtChatNickBuf, 33)
+        imgui.PopItemWidth()
+        if imgui.Button(fa.ICON_CHECK .. u8" Сохр.##chat_nick_sv", imgui.ImVec2((swIn - 6) * 0.60, 22)) then
+            local nn = ffi.string(tmtChatNickBuf):gsub("^%s+", ""):gsub("%s+$", "")
+            tmtChatPrefs.customNick = nn
+            saveTmtChatPrefs()
+            showToastQuick("Чат", nn ~= "" and ("Ник изменён: " .. safeDecodeU8(nn)) or "Восстановлен игровой ник")
+        end
+        imgui.SameLine(0, 6)
+        if imgui.Button(u8"Сброс##chat_nick_rst", imgui.ImVec2((swIn - 6) * 0.40, 22)) then
+            tmtChatPrefs.customNick = ""
+            imgui.StrCopy(tmtChatNickBuf, "")
+            saveTmtChatPrefs()
+            showToastQuick("Чат", "Восстановлен игровой ник")
+        end
+
+        imgui.Spacing()
+        local relayBool = imgui.new.bool(chatToSampEnabled)
+        if imgui.Checkbox(u8"В чат SA-MP (/mc)##chat_sb_relay", relayBool) then
+            chatToSampEnabled = relayBool[0]
+            saveSettings()
+        end
+
+        imgui.Spacing(); imgui.Separator(); imgui.Spacing()
+
+        imgui.TextColored(ac, fa.ICON_SEARCH .. u8"  ПОИСК")
+        imgui.PushItemWidth(swIn)
+        imgui.InputTextWithHint("##chat_search_inp", u8"Ник или текст...", tmtChatSearchBuf, 65)
+        imgui.PopItemWidth()
+
+
+
+        imgui.Spacing(); imgui.Separator(); imgui.Spacing()
+
+        local mutedList = {}
+        for mn, v in pairs(tmtChatPrefs.muted) do if v then mutedList[#mutedList + 1] = mn end end
+        table.sort(mutedList)
+        imgui.TextColored(ac, fa.ICON_VOLUME_OFF .. u8"  МУТ-ЛИСТ (" .. tostring(#mutedList) .. ")")
+        if #mutedList == 0 then
+            imgui.TextDisabled(u8"Пусто")
+        else
+            for mi, mn in ipairs(mutedList) do
+                imgui.AlignTextToFramePadding()
+                imgui.TextColored(themeTextVec4(0.85), mn)
+                imgui.SameLine(math.max(100, swIn - 24))
+                if imgui.SmallButton(fa.ICON_TIMES .. "##unm_" .. mi) then
+                    tmtChatPrefs.muted[mn] = nil
+                    saveTmtChatPrefs()
+                    showToastQuick("Чат", "Размучен: " .. safeDecodeU8(mn))
+                end
+            end
+        end
+    imgui.EndChild()
+    imgui.PopStyleColor()
+
+    if tmtChatUsersPopup then
+        local sw, sh = getScreenResolution()
+        imgui.SetNextWindowPos(imgui.ImVec2(0, 0), imgui.Cond.Always)
+        imgui.SetNextWindowSize(imgui.ImVec2(sw, sh), imgui.Cond.Always)
+        imgui.SetNextWindowBgAlpha(0.68)
+        imgui.PushStyleVarFloat(imgui.StyleVar.WindowRounding, 0.0)
+        imgui.PushStyleVarFloat(imgui.StyleVar.WindowBorderSize, 0.0)
+        imgui.PushStyleColor(imgui.Col.WindowBg, imgui.ImVec4(0, 0, 0, 1))
+        imgui.Begin("##modalDimChatUsers", nil,
+            imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoResize +
+            imgui.WindowFlags.NoMove + imgui.WindowFlags.NoScrollbar + imgui.WindowFlags.NoSavedSettings)
+        imgui.End()
+        imgui.PopStyleColor()
+        imgui.PopStyleVar(2)
+
+        imgui.SetNextWindowPos(imgui.ImVec2(sw * 0.5, sh * 0.5), imgui.Cond.Always, imgui.ImVec2(0.5, 0.5))
+        imgui.SetNextWindowSize(imgui.ImVec2(450, 420), imgui.Cond.Always)
+        imgui.Begin(u8"Пользователи скрипта##tmt_chat_users_win", nil, imgui.WindowFlags.NoResize + imgui.WindowFlags.NoCollapse + imgui.WindowFlags.NoTitleBar)
+            local uw = imgui.GetContentRegionAvail().x
+            imgui.TextColored(ac, fa.ICON_USERS .. u8"  ВЫБЕРИТЕ ПОЛЬЗОВАТЕЛЯ ДЛЯ ЛС")
+            imgui.Separator(); imgui.Spacing()
+            imgui.PushItemWidth(uw)
+            imgui.InputTextWithHint("##tmt_uf_inp", u8"Поиск по нику...", tmtChatUserFilterBuf, 49)
+            imgui.PopItemWidth()
+            imgui.Spacing()
+
+            local uq = ffi.string(tmtChatUserFilterBuf):lower()
+            local uList = {}
+            for un, ud in pairs(tmtChatKnownUsers) do
+                if un ~= myNick and (uq == "" or un:lower():find(uq, 1, true)) then
+                    uList[#uList + 1] = ud
+                end
+            end
+            for cn, v in pairs(tmtChatPrefs.contacts) do
+                if v and cn ~= myNick and not tmtChatKnownUsers[cn] and (uq == "" or cn:lower():find(uq, 1, true)) then
+                    uList[#uList + 1] = { nick = cn, server = "", version = "", lastSeen = "" }
+                end
+            end
+            table.sort(uList, function(a, b) return tostring(a.nick) < tostring(b.nick) end)
+
+            imgui.BeginChild("##tmt_users_list_ch", imgui.ImVec2(0, -36), true)
+                if #uList == 0 then
+                    imgui.PushStyleColor(imgui.Col.Text, themeTextVec4(0.55))
+                    imgui.TextWrapped(u8"Пользователи пока не найдены. Введите ник вручную в Контактах или напишите в Общий чат.")
+                    imgui.PopStyleColor()
+                else
+                    for ui, ud in ipairs(uList) do
+                        local meta = ""
+                        if ud.version ~= "" then meta = meta .. " [" .. ud.version .. "]" end
+                        if ud.server ~= "" then meta = meta .. " • " .. ud.server end
+                        if ud.lastSeen ~= "" then meta = meta .. " (" .. ud.lastSeen .. ")" end
+                        if imgui.Button(fa.ICON_USER .. "  " .. tostring(ud.nick) .. meta .. "##upick_" .. ui, imgui.ImVec2(imgui.GetContentRegionAvail().x, 28)) then
+                            tmtChatPrefs.contacts[ud.nick] = true
+                            saveTmtChatPrefs()
+                            tmtChatActiveCh = { type = "dm", id = makeDmPairId(myNick, ud.nick), target = ud.nick, name = ud.nick }
+                            tmtChatScrollBottom = true
+                            tmtChatUsersPopup = false
+                        end
+                    end
+                end
+            imgui.EndChild()
+
+            imgui.Spacing()
+            if imgui.Button(fa.ICON_TIMES .. u8"  Закрыть##u_win_cl", imgui.ImVec2(-1, 26)) then
+                tmtChatUsersPopup = false
+            end
+        imgui.End()
+    end
+
+    if tmtChatZoomUrl then
+        local sw, sh = getScreenResolution()
+        imgui.SetNextWindowPos(imgui.ImVec2(0, 0), imgui.Cond.Always)
+        imgui.SetNextWindowSize(imgui.ImVec2(sw, sh), imgui.Cond.Always)
+        imgui.SetNextWindowBgAlpha(0.75)
+        imgui.PushStyleVarFloat(imgui.StyleVar.WindowRounding, 0.0)
+        imgui.PushStyleVarFloat(imgui.StyleVar.WindowBorderSize, 0.0)
+        imgui.PushStyleColor(imgui.Col.WindowBg, imgui.ImVec4(0, 0, 0, 1))
+        imgui.Begin("##modalDimChatZoom", nil,
+            imgui.WindowFlags.NoTitleBar + imgui.WindowFlags.NoResize +
+            imgui.WindowFlags.NoMove + imgui.WindowFlags.NoScrollbar + imgui.WindowFlags.NoSavedSettings)
+        imgui.End()
+        imgui.PopStyleColor()
+        imgui.PopStyleVar(2)
+
+        imgui.SetNextWindowPos(imgui.ImVec2(sw * 0.5, sh * 0.5), imgui.Cond.Always, imgui.ImVec2(0.5, 0.5))
+        imgui.SetNextWindowSize(imgui.ImVec2(math.min(820, sw - 60), math.min(540, sh - 60)), imgui.Cond.Always)
+        imgui.Begin(u8"Просмотр скриншота##tmt_chat_zoom", nil, imgui.WindowFlags.NoResize + imgui.WindowFlags.NoCollapse + imgui.WindowFlags.NoScrollbar)
+            local ztex = getChatImgTex(tmtChatZoomUrl)
+            local zw = imgui.GetContentRegionAvail().x
+            local zh = imgui.GetContentRegionAvail().y - 34
+            if ztex then
+                imgui.Image(ztex, imgui.ImVec2(zw, zh))
+            else
+                imgui.TextDisabled(u8"Загрузка изображения...")
+            end
+            imgui.Spacing()
+            if imgui.Button(fa.ICON_FILES_O .. u8" Копировать ссылку##z_cp", imgui.ImVec2(170, 26)) then
+                setClipboardText(tmtChatZoomUrl)
+                showToastQuick("Чат", "Ссылка скопирована")
+            end
+            imgui.SameLine(0, 8)
+            if imgui.Button(fa.ICON_TIMES .. u8" Закрыть##z_cl", imgui.ImVec2(110, 26)) then
+                tmtChatZoomUrl = nil
+            end
+        imgui.End()
+    end
+end
+end)()
 themePickerFrame = imgui.OnFrame(
     function() return themePickerOpen end,
     function()
@@ -26395,8 +27845,8 @@ themePickerFrame = imgui.OnFrame(
         imgui.PopStyleColor()
         imgui.PopStyleVar(2)
 
-        local mw = math.min(900, sw - 40)
-        local mh = math.min(620, sh - 40)
+        local mw = math.min(1180, sw - 40)
+        local mh = math.min(680, sh - 40)
         imgui.SetNextWindowPos(imgui.ImVec2(sw / 2, sh / 2), imgui.Cond.Always, imgui.ImVec2(0.5, 0.5))
         imgui.SetNextWindowSize(imgui.ImVec2(mw, mh), imgui.Cond.Always)
         imgui.PushStyleVarFloat(imgui.StyleVar.WindowRounding, 10.0)
@@ -26418,7 +27868,7 @@ themePickerFrame = imgui.OnFrame(
 
             imgui.BeginChild("##theme_picker_grid", imgui.ImVec2(0, -44), false)
                 local gw = imgui.GetContentRegionAvail().x - 8
-                local cols = 3
+                local cols = (mw >= 1020) and 4 or 3
                 local gap = 12
                 local cardW = math.floor((gw - gap * (cols - 1)) / cols)
                 local cardH = 182
@@ -29027,6 +30477,8 @@ local mainFrame = imgui.OnFrame(
             lastFilterSig = currentFilterSig
         end
         
+        pollTmtChatAsync()
+
         -- Сброс залипшего ESC в ImGui (если WM_KEYUP не дошёл до mimgui после закрытия окна)
         local _ioEsc = imgui.GetIO()
         if _ioEsc.KeysDown[0x1B] and not isKeyDown(0x1B) then
@@ -29162,6 +30614,7 @@ local mainFrame = imgui.OnFrame(
                     if renderCompactSidebarIcon(9,  fa.ICON_CODE,         u8"Скрипты", nil, bH) then SwitchTab(9); selectedObj = nil end
                     if renderCompactSidebarIcon(12, fa.ICON_ADJUST,       u8"Цвета", nil, bH) then SwitchTab(12); selectedObj = nil end
                     if renderCompactSidebarIcon(15, fa.ICON_FONT,         u8"Текст", nil, bH) then SwitchTab(15); selectedObj = nil end
+                    if renderCompactSidebarIcon(20, fa.ICON_COMMENTS,     u8"Общий чат", nil, bH) then SwitchTab(20); selectedObj = nil; fetchTmtChat(true) end
                 end
             elseif uiMenuStyle == 3 then
                 imgui.TextColored(imgui.ImVec4(0.55,0.55,0.55,1.0), u8"  РАЗДЕЛЫ")
@@ -29179,8 +30632,8 @@ local mainFrame = imgui.OnFrame(
                 local itemSpY  = imgui.GetStyle().ItemSpacing.y
                 local lineH    = imgui.GetTextLineHeight()
                 -- 3 заголовка + 2 разделителя + отступы между 14 карточками
-                local fixedOverhead = lineH * 3 + itemSpY * 19 + 16
-                local cH = math.max(20, math.min(34, math.floor((availSbH - fixedOverhead - itemSpY) / 14)))
+                local fixedOverhead = lineH * 3 + itemSpY * 20 + 16
+                local cH = math.max(20, math.min(34, math.floor((availSbH - fixedOverhead - itemSpY) / 15)))
 
                 imgui.TextColored(imgui.ImVec4(0.55,0.55,0.55,1.0), u8"  ОСНОВНОЕ")
                 if renderModernSidebarCard(0,  fa.ICON_CUBES,        u8"Каталог объектов", nil, nil, cH) then openCatalogReset() end
@@ -29203,6 +30656,7 @@ local mainFrame = imgui.OnFrame(
                 if renderModernSidebarCard(12, fa.ICON_ADJUST,       u8"Цвета",            nil, nil, cH) then SwitchTab(12); selectedObj = nil end
                 if renderModernSidebarCard(15, fa.ICON_FONT,         u8"3D Текст",         nil, nil, cH) then SwitchTab(15); selectedObj = nil end
                 if renderModernSidebarCard(99, fa.ICON_GLOBE,        u8"Редактор",         nil, worldEditorActive, cH) then startWorldEditor() end
+                if renderModernSidebarCard(20, fa.ICON_COMMENTS,     u8"Общий чат", (tmtChatUnread > 0 and tmtChatUnread or nil), nil, cH) then SwitchTab(20); selectedObj = nil; fetchTmtChat(true) end
             else
                 imgui.TextColored(imgui.ImVec4(0.55,0.55,0.55,1.0), u8"  ОСНОВНОЕ")
                 imgui.Spacing()
@@ -29243,6 +30697,8 @@ local mainFrame = imgui.OnFrame(
                 if imgui.Selectable(fa.ICON_PAINT_BRUSH .. u8"  Цвета##t12", activeTab == 12) then SwitchTab(12); selectedObj = nil end
                 imgui.Spacing()
                 if imgui.Selectable(fa.ICON_FONT .. u8"  Текст##t15", activeTab == 15) then SwitchTab(15); selectedObj = nil end
+                imgui.Spacing()
+                if imgui.Selectable(fa.ICON_COMMENTS .. u8"  Общий чат##t20", activeTab == 20) then SwitchTab(20); selectedObj = nil; fetchTmtChat(true) end
                 imgui.Spacing()
             end
         imgui.EndChild()
@@ -29606,6 +31062,8 @@ local mainFrame = imgui.OnFrame(
             renderTabTextureCatalog()
         elseif activeTab == 19 then
             renderTabPrefabGen()
+        elseif activeTab == 20 then
+            renderTabChat()
         end
         if wasBtnStyle == 2 then
             imgui.PopStyleVar()
@@ -31113,6 +32571,28 @@ function cmd_mgr(arg)
 end
 
 sampRegisterChatCommand("mgr", cmd_mgr)
+
+sampRegisterChatCommand("mc", function(arg)
+    local txt = tostring(arg or ""):gsub("^%s+", ""):gsub("%s+$", "")
+    if txt == "" then
+        winOpen[0] = true
+        SwitchTab(20)
+        fetchTmtChat(true)
+        sampAddChatMessage("{FF9326}[Мапперский Чат]{CFCFCF} Использование: /mc [сообщение] (или пишите прямо в открытом окне).", -1)
+        return
+    end
+    sendTmtChatMessage(safeU8(txt), true)
+end)
+
+lua_thread.create(function()
+    while not isSampAvailable() do wait(200) end
+    while true do
+        wait(250)
+        if chatToSampEnabled and not winOpen[0] and pollTmtChatAsync then
+            pcall(pollTmtChatAsync)
+        end
+    end
+end)
 
 sampRegisterChatCommand("objlist", function()
     objListWinOpen[0] = not objListWinOpen[0]
