@@ -3,7 +3,7 @@
 --  AUTHOR BBBBBB-Bohdan Nominov | t.me/sigmasay
 -- ============================================================
 
-SCRIPT_VERSION      = "8.53"
+SCRIPT_VERSION      = "8.54"
 UPDATE_VERSION_URL  = "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/version.json"
 UPDATE_FALLBACK_URL = "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/tmtools-8.0.lua"
 
@@ -26558,6 +26558,7 @@ tmtChatLastSendTime  = tmtChatLastSendTime or 0
 tmtChatViewMode      = tmtChatViewMode or "all" -- "all" | "saved"
 tmtChatZoomUrl       = nil
 tmtChatPendingShot   = tmtChatPendingShot or nil
+tmtChatReplyTo       = tmtChatReplyTo or nil
 
 local function safeDecodeU8(s)
     s = tostring(s or "")
@@ -26719,10 +26720,59 @@ local function isChatMsgOlderThanHours(isoStr, hours)
     return (nowUtc - msgUtc) > (hours * 3600)
 end
 
+local function getLocalUtcOffsetSec()
+    local now = os.time()
+    local utcDate = os.date("!*t", now)
+    utcDate.isdst = false
+    local localDate = os.date("*t", now)
+    localDate.isdst = false
+    return os.difftime(os.time(localDate), os.time(utcDate))
+end
+
+local function parseChatVersionAndTz(rawVer)
+    local s = tostring(rawVer or "")
+    local ver, tzStr = s:match("^([^|]+)|tz([%+%-]%d+)$")
+    if ver and tzStr then
+        return ver, tonumber(tzStr)
+    end
+    return s, nil
+end
+
+local function formatPeerCurrentTime(tzMin)
+    if type(tzMin) ~= "number" then return nil, nil end
+    local now = os.time()
+    local utcNow = now - getLocalUtcOffsetSec()
+    local peerStr = os.date("%H:%M", utcNow + tzMin * 60)
+    local sign = (tzMin >= 0) and "+" or "-"
+    local absM = math.abs(tzMin)
+    local hh = math.floor(absM / 60)
+    local mm = absM % 60
+    local tzLabel = (mm == 0) and string.format("UTC%s%d", sign, hh) or string.format("UTC%s%d:%02d", sign, hh, mm)
+    return peerStr, tzLabel
+end
+
 local function formatChatTimestamp(isoStr)
-    local y, m, d, hh, mm = tostring(isoStr or ""):match("^(%d%d%d%d)%-(%d%d)%-(%d%d)T(%d%d):(%d%d)")
+    local s = tostring(isoStr or "")
+    local y, m, d, hh, mm, ss = s:match("^(%d%d%d%d)%-(%d%d)%-(%d%d)T(%d%d):(%d%d):?(%d*)")
     if not y then return "" end
-    return string.format("%s.%s %s:%s", d, m, hh, mm)
+    local secVal = tonumber(ss) or 0
+    local msgAsUtc = os.time({
+        year = tonumber(y), month = tonumber(m), day = tonumber(d),
+        hour = tonumber(hh), min = tonumber(mm), sec = secVal,
+        isdst = false
+    })
+    if not msgAsUtc then
+        return string.format("%s.%s %s:%s", d, m, hh, mm)
+    end
+    -- Если в ISO строке есть смещение +HH:MM / -HH:MM, учитываем его
+    local offSign, offH, offM = s:match("T[%d%.:]+([%+%-])(%d%d):?(%d%d)")
+    if offSign and offH and offM then
+        local srcOff = (tonumber(offH) * 60 + tonumber(offM)) * 60
+        if offSign == "-" then srcOff = -srcOff end
+        msgAsUtc = msgAsUtc - srcOff
+    end
+    local msgLocal = msgAsUtc + getLocalUtcOffsetSec()
+    return os.date("%d.%m %H:%M", msgLocal)
 end
 
 local function isChatMsgSaved(msgId)
@@ -27073,7 +27123,15 @@ function sendTmtChatMessage(rawUtf8, forceGlobal)
         end
     end
 
-    local finalMsg = prefix .. msg
+    local rpyTag = ""
+    if not forceGlobal and tmtChatReplyTo then
+        local rNick = tostring(tmtChatReplyTo.nick or ""):gsub("[|%]]", " ")
+        local rSnip = tostring(tmtChatReplyTo.snippet or ""):gsub("[|%]]", " "):gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
+        if #rSnip > 48 then rSnip = rSnip:sub(1, 45) .. "..." end
+        rpyTag = "[RPY:" .. tostring(tmtChatReplyTo.id or 0) .. "|" .. rNick .. "|" .. rSnip .. "] "
+    end
+
+    local finalMsg = prefix .. rpyTag .. msg
     if #finalMsg > 300 then finalMsg = finalMsg:sub(1, 300) end
 
     local okEff, effil = pcall(require, "effil")
@@ -27090,7 +27148,11 @@ function sendTmtChatMessage(rawUtf8, forceGlobal)
     local bodyJson = cjson.encode({
         nick = nick,
         server = srv,
-        version = "v" .. tostring(SCRIPT_VERSION or "8.5"),
+        version = (function()
+            local tzMin = math.floor(getLocalUtcOffsetSec() / 60 + 0.5)
+            local sign = (tzMin >= 0) and "+" or ""
+            return "v" .. tostring(SCRIPT_VERSION or "8.53") .. "|tz" .. sign .. tostring(tzMin)
+        end)(),
         message = finalMsg
     })
 
@@ -27143,14 +27205,16 @@ function pollTmtChatAsync()
                             local idn = tonumber(item.id) or 0
                             local itemNick = tostring(item.nick or "Mapper")
                             local chType, chId, dmA, dmB, cleanTxt = parseChannelMessage(item.message)
-                            local isMuted = (tmtChatPrefs.muted[itemNick] == true)
+
 
                             -- Сохранение информации о пользователе скрипта
                             if itemNick ~= "" then
+                                local cleanVer, uTzMin = parseChatVersionAndTz(item.version)
                                 tmtChatKnownUsers[itemNick] = {
                                     nick = itemNick,
                                     server = tostring(item.server or ""),
-                                    version = tostring(item.version or ""),
+                                    version = cleanVer,
+                                    tzMin = uTzMin,
                                     lastSeen = formatChatTimestamp(item.created_at)
                                 }
                             end
@@ -27167,7 +27231,7 @@ function pollTmtChatAsync()
                                 end
                             end
 
-                            if idn > prevMaxId and prevMaxId > 0 and not isMuted then
+                            if idn > prevMaxId and prevMaxId > 0 then
                                 local isForMe = (chType == "global")
                                 if chType == "group" then
                                     for _, g in ipairs(tmtChatPrefs.groups) do
@@ -27186,7 +27250,8 @@ function pollTmtChatAsync()
 
                                     if chatToSampEnabled then
                                         local dNick = safeDecodeU8(itemNick)
-                                        local dMsg = cleanTxt:find("%[IMG:https?://") and "[Скриншот] " .. safeDecodeU8(cleanTxt:gsub("%[IMG:https?://[^%]]+%]", ""):gsub("^%s+", "")) or safeDecodeU8(cleanTxt)
+                                        local noTags = cleanTxt:gsub("%[IMG:https?://[^%]]+%]", ""):gsub("%[INVITE:[^%]]+%]", ""):gsub("%[RPY:[^%]]+%]", ""):gsub("^%s+", ""):gsub("%s+$", "")
+                                        local dMsg = cleanTxt:find("%[IMG:https?://") and ("[Скриншот]" .. (noTags ~= "" and (" " .. safeDecodeU8(noTags)) or "")) or safeDecodeU8(noTags)
                                         if chType == "global" then
                                             pcall(sampAddChatMessage, string.format("{FF9326}[Мапперский Чат] {FFFFFF}%s: {E5E7EB}%s", dNick, dMsg), -1)
                                         elseif chType == "dm" and itemNick ~= myNick then
@@ -27196,7 +27261,7 @@ function pollTmtChatAsync()
                                     if chatToastEnabled and itemNick ~= myNick then
                                         local tNick = safeDecodeU8(itemNick)
                                         local hasShot = cleanTxt:find("%[IMG:https?://") ~= nil
-                                        local cleanBody = safeDecodeU8(cleanTxt:gsub("%[IMG:https?://[^%]]+%]", ""):gsub("%[INVITE:[^%]]+%]", ""):gsub("^%s+", ""))
+                                        local cleanBody = safeDecodeU8(cleanTxt:gsub("%[IMG:https?://[^%]]+%]", ""):gsub("%[INVITE:[^%]]+%]", ""):gsub("%[RPY:[^%]]+%]", ""):gsub("^%s+", ""))
                                         local nickHdr = (chType == "dm") and (tNick .. " (ЛС)") or ((chType == "group") and (tNick .. " (Группа)") or tNick)
                                         if hasShot then
                                             showChatToast(nickHdr, "Отправил(а) скриншот" .. (cleanBody ~= "" and (": " .. cleanBody) or ""))
@@ -27242,6 +27307,7 @@ function pollTmtChatAsync()
             tmtChatSending = false
             if ok then
                 imgui.StrCopy(tmtChatInputBuf, "")
+                tmtChatReplyTo = nil
                 tmtChatScrollBottom = true
                 fetchTmtChat(true)
             else
@@ -27496,7 +27562,7 @@ function renderTabChat()
         local srcList = (tmtChatViewMode == "saved") and tmtChatPrefs.saved or tmtChatMessages
 
         imgui.PushStyleColor(imgui.Col.ChildBg, imgui.ImVec4(cardBg.x * 0.92, cardBg.y * 0.92, cardBg.z * 0.92, 0.95))
-        local bottomReserve = tmtChatPendingShot and -112 or -40
+        local bottomReserve = -40 - (tmtChatPendingShot and 72 or 0) - (tmtChatReplyTo and 34 or 0)
         imgui.BeginChild("##tmt_chat_scroll", imgui.ImVec2(0, bottomReserve), true)
             local cw = imgui.GetContentRegionAvail().x
             local shownAny = false
@@ -27505,7 +27571,7 @@ function renderTabChat()
                 local mId   = tostring(m.id or idx)
                 local mNick = tostring(m.nick or "Mapper")
                 local mSrv  = tostring(m.server or "")
-                local mVer  = tostring(m.version or "")
+                local mVer, mTzMin = parseChatVersionAndTz(m.version)
                 local mTime = formatChatTimestamp(m.created_at)
                 local chType, chId, dmA, dmB, cleanRaw = parseChannelMessage(m.message)
 
@@ -27520,22 +27586,23 @@ function renderTabChat()
                     end
                 end
 
-                local isMuted = (tmtChatViewMode == "all" and tmtChatPrefs.muted[mNick] == true)
                 local matchSearch = (searchQ == "") or mNick:lower():find(searchQ, 1, true) or cleanRaw:lower():find(searchQ, 1, true)
 
-                if matchChannel and not isMuted and matchSearch then
+                if matchChannel and matchSearch then
                     shownAny = true
                     local isMe = (mNick == myNick)
                     local isSaved = isChatMsgSaved(m.id)
                     local imgUrl = cleanRaw:match("%[IMG:(https?://[^%]]+)%]")
                     local invCode, invName = cleanRaw:match("%[INVITE:([^|%]]+)|([^%]]+)%]")
-                    local mTxt = cleanRaw:gsub("%[IMG:https?://[^%]]+%]", ""):gsub("%[INVITE:[^%]]+%]", ""):gsub("^%s+", ""):gsub("%s+$", "")
+                    local rpyId, rpyNick, rpySnip = cleanRaw:match("%[RPY:([^|%]]+)|([^|%]]+)|([^%]]*)%]")
+                    local mTxt = cleanRaw:gsub("%[IMG:https?://[^%]]+%]", ""):gsub("%[INVITE:[^%]]+%]", ""):gsub("%[RPY:[^%]]+%]", ""):gsub("^%s+", ""):gsub("%s+$", "")
 
                     local charApprox = math.max(1, math.floor(#mTxt * 0.68))
                     local estLines = (mTxt == "") and 0 or math.max(1, math.ceil(charApprox / math.max(22, math.floor((cw - 92) / 7.0))))
                     local imgBlockH = imgUrl and 138 or 0
                     local invBlockH = invCode and 28 or 0
-                    local cardH = math.max(48, 36 + estLines * 17 + imgBlockH + invBlockH)
+                    local rpyBlockH = rpyNick and 22 or 0
+                    local cardH = math.max(48, 36 + estLines * 17 + imgBlockH + invBlockH + rpyBlockH)
 
                     imgui.PushStyleVarVec2(imgui.StyleVar.WindowPadding, imgui.ImVec2(10, 8))
                     imgui.PushStyleColor(imgui.Col.ChildBg, isMe and imgui.ImVec4(ac.x, ac.y, ac.z, isLt and 0.13 or 0.15) or imgui.ImVec4(cardBg.x, cardBg.y, cardBg.z, 1.0))
@@ -27563,6 +27630,16 @@ function renderTabChat()
                         imgui.SetCursorPosX(48)
                         imgui.BeginGroup()
                             imgui.TextColored(isMe and ac or themeTextVec4(0.95), mNick)
+                            if mTzMin then
+                                local peerTime, tzLabel = formatPeerCurrentTime(mTzMin)
+                                if peerTime then
+                                    imgui.SameLine(0, 6)
+                                    imgui.TextDisabled(peerTime)
+                                    if imgui.IsItemHovered() then
+                                        imgui.SetTooltip(u8("Сейчас у отправителя: " .. peerTime .. " (" .. tzLabel .. ")"))
+                                    end
+                                end
+                            end
                             if mVer ~= "" then
                                 imgui.SameLine(0, 6)
                                 imgui.TextDisabled("[" .. mVer .. "]")
@@ -27570,6 +27647,15 @@ function renderTabChat()
                             if mSrv ~= "" then
                                 imgui.SameLine(0, 6)
                                 imgui.TextDisabled("• " .. mSrv)
+                            end
+
+                            if rpyNick then
+                                local rp = imgui.GetCursorScreenPos()
+                                cDl:AddRectFilled(imgui.ImVec2(rp.x, rp.y + 2), imgui.ImVec2(rp.x + 3, rp.y + 16), acU32, 1.5)
+                                imgui.SetCursorPosX(imgui.GetCursorPosX() + 8)
+                                imgui.TextColored(ac, fa.ICON_REPLY .. " " .. tostring(rpyNick) .. ":")
+                                imgui.SameLine(0, 5)
+                                imgui.TextDisabled(tostring(rpySnip or ""))
                             end
 
                             if mTxt ~= "" then
@@ -27617,6 +27703,12 @@ function renderTabChat()
                         imgui.OpenPopup(popupId)
                     end
                     if imgui.BeginPopup(popupId) then
+                        if imgui.MenuItemBool(fa.ICON_REPLY .. u8"  Ответить (Reply)") then
+                            local snip = (mTxt ~= "") and mTxt or (imgUrl and u8"[Скриншот]" or "")
+                            if #snip > 48 then snip = snip:sub(1, 45) .. "..." end
+                            tmtChatReplyTo = { id = mId, nick = mNick, snippet = snip }
+                        end
+                        imgui.Separator()
                         if not isMe then
                             if imgui.MenuItemBool(fa.ICON_ENVELOPE .. u8"  Написать в ЛС: " .. mNick) then
                                 tmtChatPrefs.contacts[mNick] = true
@@ -27659,24 +27751,14 @@ function renderTabChat()
                             local added = toggleSaveChatMsg(m)
                             showToastQuick("Чат", added and "Сохранено в закладки" or "Удалено из закладок")
                         end
-                        if tmtChatViewMode == "all" then
+                        if tmtChatViewMode == "all" and isMe then
                             imgui.Separator()
-                            if isMe then
-                                imgui.PushStyleColor(imgui.Col.Text, imgui.ImVec4(0.95, 0.38, 0.38, 1.0))
-                                if imgui.MenuItemBool(fa.ICON_TRASH .. u8"  Удалить сообщение") then
-                                    deleteTmtChatMessage(m.id)
-                                    showToastQuick("Чат", "Сообщение удалено")
-                                end
-                                imgui.PopStyleColor()
-                            else
-                                imgui.PushStyleColor(imgui.Col.Text, imgui.ImVec4(0.95, 0.65, 0.25, 1.0))
-                                if imgui.MenuItemBool(fa.ICON_VOLUME_OFF .. u8"  Замутить " .. mNick) then
-                                    tmtChatPrefs.muted[mNick] = true
-                                    saveTmtChatPrefs()
-                                    showToastQuick("Чат", "Пользователь замучен: " .. safeDecodeU8(mNick))
-                                end
-                                imgui.PopStyleColor()
+                            imgui.PushStyleColor(imgui.Col.Text, imgui.ImVec4(0.95, 0.38, 0.38, 1.0))
+                            if imgui.MenuItemBool(fa.ICON_TRASH .. u8"  Удалить сообщение") then
+                                deleteTmtChatMessage(m.id)
+                                showToastQuick("Чат", "Сообщение удалено")
                             end
+                            imgui.PopStyleColor()
                         end
                         imgui.EndPopup()
                     end
@@ -27696,6 +27778,23 @@ function renderTabChat()
             end
         imgui.EndChild()
         imgui.PopStyleColor()
+
+        if tmtChatReplyTo then
+            imgui.Spacing()
+            imgui.PushStyleVarVec2(imgui.StyleVar.WindowPadding, imgui.ImVec2(8, 4))
+            imgui.PushStyleColor(imgui.Col.ChildBg, imgui.ImVec4(cardBg.x * 0.88, cardBg.y * 0.88, cardBg.z * 0.88, 1.0))
+            imgui.BeginChild("##tmt_chat_reply_bar", imgui.ImVec2(centerW, 28), true, imgui.WindowFlags.NoScrollbar + imgui.WindowFlags.NoScrollWithMouse)
+                imgui.TextColored(ac, fa.ICON_REPLY .. u8"  Ответ на " .. tostring(tmtChatReplyTo.nick) .. ":")
+                imgui.SameLine(0, 6)
+                imgui.TextDisabled(tostring(tmtChatReplyTo.snippet or ""))
+                imgui.SameLine(math.max(200, centerW - 32))
+                if imgui.SmallButton(fa.ICON_TIMES .. "##rpy_cancel") then
+                    tmtChatReplyTo = nil
+                end
+            imgui.EndChild()
+            imgui.PopStyleColor()
+            imgui.PopStyleVar()
+        end
 
         if tmtChatPendingShot then
             imgui.Spacing()
@@ -27741,7 +27840,24 @@ function renderTabChat()
         local sendLbl = (tmtChatUploading or tmtChatSending) and (fa.ICON_SPINNER .. u8" Ждите...") or (fa.ICON_PAPER_PLANE .. u8" Отправить")
         local sendClicked = imgui.Button(sendLbl .. "##chat_send", imgui.ImVec2(104, 24))
         if (enterPressed or sendClicked) and not tmtChatSending and not tmtChatUploading then
-            if tmtChatPendingShot then
+            if tmtChatReplyTo then
+            imgui.Spacing()
+            imgui.PushStyleVarVec2(imgui.StyleVar.WindowPadding, imgui.ImVec2(8, 4))
+            imgui.PushStyleColor(imgui.Col.ChildBg, imgui.ImVec4(cardBg.x * 0.88, cardBg.y * 0.88, cardBg.z * 0.88, 1.0))
+            imgui.BeginChild("##tmt_chat_reply_bar", imgui.ImVec2(centerW, 28), true, imgui.WindowFlags.NoScrollbar + imgui.WindowFlags.NoScrollWithMouse)
+                imgui.TextColored(ac, fa.ICON_REPLY .. u8"  Ответ на " .. tostring(tmtChatReplyTo.nick) .. ":")
+                imgui.SameLine(0, 6)
+                imgui.TextDisabled(tostring(tmtChatReplyTo.snippet or ""))
+                imgui.SameLine(math.max(200, centerW - 32))
+                if imgui.SmallButton(fa.ICON_TIMES .. "##rpy_cancel") then
+                    tmtChatReplyTo = nil
+                end
+            imgui.EndChild()
+            imgui.PopStyleColor()
+            imgui.PopStyleVar()
+        end
+
+        if tmtChatPendingShot then
                 uploadPendingScreenshotToChat(ffi.string(tmtChatInputBuf))
             else
                 sendTmtChatMessage(ffi.string(tmtChatInputBuf))
@@ -27796,26 +27912,7 @@ function renderTabChat()
 
 
 
-        imgui.Spacing(); imgui.Separator(); imgui.Spacing()
 
-        local mutedList = {}
-        for mn, v in pairs(tmtChatPrefs.muted) do if v then mutedList[#mutedList + 1] = mn end end
-        table.sort(mutedList)
-        imgui.TextColored(ac, fa.ICON_VOLUME_OFF .. u8"  МУТ-ЛИСТ (" .. tostring(#mutedList) .. ")")
-        if #mutedList == 0 then
-            imgui.TextDisabled(u8"Пусто")
-        else
-            for mi, mn in ipairs(mutedList) do
-                imgui.AlignTextToFramePadding()
-                imgui.TextColored(themeTextVec4(0.85), mn)
-                imgui.SameLine(math.max(100, swIn - 24))
-                if imgui.SmallButton(fa.ICON_TIMES .. "##unm_" .. mi) then
-                    tmtChatPrefs.muted[mn] = nil
-                    saveTmtChatPrefs()
-                    showToastQuick("Чат", "Размучен: " .. safeDecodeU8(mn))
-                end
-            end
-        end
     imgui.EndChild()
     imgui.PopStyleColor()
 
