@@ -3,7 +3,7 @@
 --  AUTHOR BBBBBB-Bohdan Nominov | t.me/sigmasay
 -- ============================================================
 
-SCRIPT_VERSION      = "8.52"
+SCRIPT_VERSION      = "8.53"
 UPDATE_VERSION_URL  = "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/version.json"
 UPDATE_FALLBACK_URL = "https://raw.githubusercontent.com/squaliee/Trinity-Mapper-Tools/main/tmtools-8.0.lua"
 
@@ -26562,8 +26562,52 @@ tmtChatPendingShot   = tmtChatPendingShot or nil
 local function safeDecodeU8(s)
     s = tostring(s or "")
     if s == "" then return "" end
-    local ok, res = pcall(function() return safeDecodeU8(s) end)
-    return (ok and res) or s
+    if isValidUtf8 and not isValidUtf8(s) then return s end
+    local out = {}
+    local i, len = 1, #s
+    while i <= len do
+        local b1 = s:byte(i)
+        if b1 < 0x80 then
+            out[#out + 1] = string.char(b1)
+            i = i + 1
+        elseif b1 >= 0xC2 and b1 <= 0xDF and i + 1 <= len then
+            local b2 = s:byte(i + 1)
+            local cp = (b1 - 0xC0) * 64 + (b2 - 0x80)
+            if cp >= 0x0410 and cp <= 0x044F then
+                out[#out + 1] = string.char(cp - 0x0350)
+            elseif cp == 0x0401 then
+                out[#out + 1] = string.char(0xA8)
+            elseif cp == 0x0451 then
+                out[#out + 1] = string.char(0xB8)
+            elseif cp == 0x0404 then out[#out + 1] = string.char(0xAA)
+            elseif cp == 0x0454 then out[#out + 1] = string.char(0xBA)
+            elseif cp == 0x0406 then out[#out + 1] = string.char(0xB2)
+            elseif cp == 0x0456 then out[#out + 1] = string.char(0xB3)
+            elseif cp == 0x0407 then out[#out + 1] = string.char(0xAF)
+            elseif cp == 0x0457 then out[#out + 1] = string.char(0xBF)
+            elseif cp == 0x0490 then out[#out + 1] = string.char(0xA5)
+            elseif cp == 0x0491 then out[#out + 1] = string.char(0xB4)
+            else
+                out[#out + 1] = "?"
+            end
+            i = i + 2
+        elseif b1 >= 0xE0 and b1 <= 0xEF and i + 2 <= len then
+            local b2, b3 = s:byte(i + 1), s:byte(i + 2)
+            local cp = (b1 - 0xE0) * 4096 + (b2 - 0x80) * 64 + (b3 - 0x80)
+            if cp == 0x2116 then out[#out + 1] = string.char(0xB9)
+            elseif cp == 0x2013 or cp == 0x2014 then out[#out + 1] = "-"
+            elseif cp == 0x00AB or cp == 0x00BB then out[#out + 1] = '"'
+            elseif cp == 0x2022 then out[#out + 1] = "*"
+            else out[#out + 1] = "?" end
+            i = i + 3
+        elseif b1 >= 0xF0 and i + 3 <= len then
+            out[#out + 1] = "?"
+            i = i + 4
+        else
+            i = i + 1
+        end
+    end
+    return table.concat(out)
 end
 tmtChatActiveCh      = tmtChatActiveCh or { type = "global", id = "global", name = "Общий чат" }
 tmtChatUnreadMap     = tmtChatUnreadMap or {}
